@@ -66,6 +66,7 @@ const CLAIM_CELL_DEG = 0.3;
 const CLAIM_KM2_PER_TROOP = 1.2;
 const STRONG_HOLD_MIN_TROOPS = 10000;
 const ARMY_SPACING_KM = 200;
+const AI_SORTIE_RATIO = 0.34; // AI 一次最多让约三分之一的军团在外行动，其余默认驻守
 const CARGO_COST = { money: 1800, manpower: 1800 };
 const PASSENGER_COST = { money: 2200, manpower: 1500 };
 const CITY_COST = { money: 3000, manpower: 5000 };
@@ -275,6 +276,10 @@ const state = {
   deployMode: false,
   deployKind: null,
   claimMode: false,
+  commandMode: false,
+  commandFilter: 'all',
+  commandArmyId: null,
+  commandTargeting: null,
   ports: [],
   forts: [],
   cities: [],
@@ -442,6 +447,7 @@ function boot() {
   startEconomyLoop();
   setInterval(processRiverCrossings, 110);
   bindArmyPanel();
+  bindCommandMode();
   applySettingsToControls();
   setupMap();
   updateTimelineLabels();
@@ -467,6 +473,7 @@ function cacheUI() {
     'event-count', 'event-log', 'army-panel', 'army-period', 'army-swatch', 'army-faction',
     'army-title', 'army-badge', 'army-troops', 'army-morale', 'army-status', 'army-morale-bar', 'army-supply', 'army-supply-text', 'army-tech', 'army-tech-name', 'army-tech-points', 'army-tech-research',
     'army-order', 'army-lock', 'army-focus', 'army-stop', 'army-claim', 'army-ambush', 'army-explore', 'army-fort', 'army-fort-remove', 'army-card', 'army-colony', 'army-develop', 'army-takeover', 'army-recruit', 'army-cancel', 'hint-panel',
+    'command-toggle', 'command-dock', 'command-exit', 'command-cards', 'command-filters', 'command-orders', 'command-selected', 'command-cancel-order',
     'online-chip', 'online-text', 'online-sub', 'coords', 'coord-text', 'zoom-text',
     'zoom-in', 'zoom-out', 'reset-view', 'mode-banner', 'mode-text', 'mode-exit',
     'battle-result', 'battle-result-title', 'battle-result-text', 'battle-result-close',
@@ -1298,6 +1305,7 @@ function playFrame(t) {
 
 /* -------------------------------------------------- map interaction */
 function handleMapOrder(ll, army) {
+  if (state.commandTargeting) { completeCommandOrder(ll); return; }
   if (!army) return;
   if (!canCommand(army)) {
     if (state.room && !state.myFaction) toast('请先在设置 · 联机中认领一个国家。', 'war');
@@ -1323,6 +1331,7 @@ function handleMapOrder(ll, army) {
     toast('陆军不能停留在海中，请选择陆地目标。', 'war', 2800);
     return;
   }
+  army.order = null;
   startMarch(army, target, false);
 }
 
@@ -1338,6 +1347,7 @@ function stopArmyMarch(army) {
     if (land) { army.lon = land[0]; army.lat = land[1]; }
   }
   army.status = army.ambush ? '伏击中' : '驻守';
+  army.order = null;
   army.combatEventRolled = false;
   state.map.needsDraw = true;
   addEvent(army.shortTitle + ' 停止行军');
@@ -1350,6 +1360,7 @@ function stopArmyMarch(army) {
 }
 
 function handleMapClick(ll) {
+  if (state.commandTargeting) { completeCommandOrder(ll); return; }
   if (state.selectedArmy) return;
   const nearest = state.map.activeCities().map((c) => ({ c, d: getDistanceKm(ll, [c.city.lon, c.city.lat]) })).sort((a, b) => a.d - b.d)[0];
   if (nearest && nearest.d < 220) {
@@ -1358,6 +1369,7 @@ function handleMapClick(ll) {
 }
 
 function handleCityClick(city, name) {
+  if (state.commandTargeting) { completeCommandOrder([city.lon, city.lat]); return; }
   if (state.selectedArmy) return;
   const label = name || city.names[city.names.length - 1][2];
   toast(label + ' · ' + formatYear(city.from, true) + ' — ' + (city.to >= MAX_YEAR ? '今' : formatYear(city.to, true)), '', 3200);
@@ -1365,6 +1377,7 @@ function handleCityClick(city, name) {
 }
 
 function handleArmyClick(army) {
+  if (state.commandTargeting) { completeCommandOrder([army.lon, army.lat]); return; }
   if (state.selectedArmy && state.selectedArmy.id === army.id && canCommand(army)) {
     clearSelection();
     return;
@@ -3341,6 +3354,10 @@ function handleArmyArrive(army) {
   army.march = null;
   army.destination = null;
   army.status = '驻守';
+  if (army.order) {
+    addEvent('指挥 · ' + (army.shortTitle || army.title) + ' 已抵达（' + (COMMAND_ORDERS[army.order.kind] || '') + '）' + coordText(at[0], at[1]));
+    army.order = null;
+  }
   const enemies = state.armies
     .filter((a) => a.faction !== army.faction && !areAllied(army.faction, a.faction) && (army.naval || !a.naval))
     .map((a) => ({ a, d: getDistanceKm(at, [a.lon, a.lat]) }))
@@ -4567,6 +4584,7 @@ function bindDrawer() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (document.body.classList.contains('hud-hidden')) { setHUD(false); return; }
+      if (state.commandTargeting) { cancelCommandTargeting(); return; }
       if (state.claimMode) { setClaimMode(false); return; }
       if (state.deployMode) { setDeployMode(false); return; }
       if (!ui['diplomacy-panel'].classList.contains('hidden')) { closeDiplomacy(); return; }
@@ -5445,9 +5463,17 @@ function friendlyCoordTick() {
   const selectedNearest = nearestEnemyFor(selected, 900);
   const ownArmies = state.armies.filter((a) => a.faction === faction && a.id !== selected.id && !a.march && !a.ambush && a.troops > 800);
   if (!ownArmies.length) return;
+  // 队友的自动协同也只让一部分出动：同样受配额和“判定”限制，其余默认驻守。
+  const factionPool = state.armies.filter((a) => a.faction === faction && !a.naval);
+  const factionQuota = Math.max(1, Math.ceil(factionPool.length * AI_SORTIE_RATIO));
+  const factionActive = factionPool.filter((a) => a.march && !a.order).length;
+  if (factionActive >= factionQuota) return;
+  const maxAct = Math.max(1, factionQuota - factionActive);
   let acted = 0;
   for (const army of ownArmies) {
     if (army.status === '交战中') continue;
+    if (army.order) continue;
+    if (Math.random() > 0.55) continue;
     const threat = nearestEnemyFor(army, 1400);
     const selectedThreat = selectedNearest && selectedNearest.d < 620 ? selectedNearest.enemy : null;
     let role = null;
@@ -5489,7 +5515,7 @@ function friendlyCoordTick() {
     if (startMarch(army, target, false, true)) {
       army.coordinationRole = role;
       acted++;
-      if (acted >= 3) break;
+      if (acted >= maxAct) break;
     }
   }
 }
@@ -5823,6 +5849,31 @@ function aiHistoricalTarget(army) {
   return null;
 }
 
+function aiSortieQuota(faction) {
+  const list = state.armies.filter((a) => a.faction === faction && !a.naval);
+  return Math.max(1, Math.ceil(list.length * AI_SORTIE_RATIO));
+}
+
+function aiSortieActiveCount(faction) {
+  // 正在外面执行任务的军团（不计玩家指挥下令的）
+  return state.armies.filter((a) => a.faction === faction && !a.naval && a.march && !a.order).length;
+}
+
+function aiMobilizationScore(army) {
+  let nearest = Infinity;
+  for (const e of state.armies) {
+    if (!e || e.faction === army.faction || areAllied(army.faction, e.faction)) continue;
+    if (!!e.naval !== !!army.naval) continue;
+    const d = getDistanceKm([army.lon, army.lat], [e.lon, e.lat]);
+    if (d < nearest) nearest = d;
+  }
+  let score = 8 + aiStrength() * 24 + Math.random() * 26;
+  if (nearest < 500) score += 30;
+  else if (nearest < 900) score += 16;
+  score += clamp((Number(army.troops) || 0) / 100000, 0, 1) * 12;
+  return score;
+}
+
 function aiTick() {
   if (state.cardBattle?.active) return;
   if (!state.initialized || !state.playing || document.hidden) return;
@@ -5831,42 +5882,208 @@ function aiTick() {
   const strength = aiStrength();
   if (Math.random() > 0.14 + strength * 0.56) return;
   const humans = humanFactionSet();
-  const candidates = state.armies
-    .filter((a) => !humans.has(a.faction) && !a.march && a.troops > 800)
-    .sort((a, b) => priorityFor(b.faction) - priorityFor(a.faction));
-  if (!candidates.length) return;
-  const actions = 1;
-  const used = new Set();
-  for (let n = 0; n < actions; n++) {
-    const pool = candidates.filter((a) => !used.has(a.id)).slice(0, Math.max(8, Math.ceil(candidates.length * 0.32)));
-    if (!pool.length) break;
-    const army = pool[Math.floor(Math.random() * pool.length)];
-    used.add(army.id);
-    const target = aiHistoricalTarget(army);
-    if (!target) continue;
-    let to = [target[0] + (Math.random() - 0.5) * 0.8, clamp(target[1] + (Math.random() - 0.5) * 0.8, -72, 78)];
-    if (!Number.isFinite(to[0]) || !Number.isFinite(to[1])) continue;
-    if (army.naval && isLandAt(to[0], to[1])) {
-      const sea = nearestSeaPoint(to[0], to[1]);
-      if (!sea) continue;
-      to = sea;
-    }
-    // 别和友军扎堆：把落点从友军堆里推开，再吸附回陆地/海面
-    to = spreadPoint(army, to);
-    if (army.naval) {
-      if (isLandAt(to[0], to[1])) {
-        const sea = nearestSeaPoint(to[0], to[1]);
-        if (!sea) continue;
-        to = sea;
+  // —— 出动判定：默认驻守。先看该势力在外的军团是否已占满配额（最多约三分之一），
+  //    再给每支军团算“出动意愿”，只有过线的少数才会出动，不再倾巢而出。
+  const eligible = state.armies.filter((a) => !humans.has(a.faction) && !a.march && a.troops > 800
+    && aiSortieActiveCount(a.faction) < aiSortieQuota(a.faction));
+  if (eligible.length) {
+    const judged = eligible.map((a) => ({ a: a, s: aiMobilizationScore(a) }))
+      .filter((x) => x.s >= 46)
+      .sort((x, y) => y.s - x.s);
+    if (judged.length) {
+      const army = judged[Math.floor(Math.random() * Math.min(4, judged.length))].a;
+      const target = aiHistoricalTarget(army);
+      if (target) {
+        let to = [target[0] + (Math.random() - 0.5) * 0.8, clamp(target[1] + (Math.random() - 0.5) * 0.8, -72, 78)];
+        let valid = Number.isFinite(to[0]) && Number.isFinite(to[1]);
+        if (valid && army.naval && isLandAt(to[0], to[1])) {
+          const sea = nearestSeaPoint(to[0], to[1]);
+          if (!sea) valid = false; else to = sea;
+        }
+        // 别和友军扎堆：把落点从友军堆里推开，再吸附回陆地/海面
+        if (valid) {
+          to = spreadPoint(army, to);
+          if (army.naval) {
+            if (isLandAt(to[0], to[1])) {
+              const sea = nearestSeaPoint(to[0], to[1]);
+              if (!sea) valid = false; else to = sea;
+            }
+          } else if (!isLandAt(to[0], to[1])) {
+            const land = nearestLandPoint(to[0], to[1]);
+            if (!land) valid = false; else to = land;
+          }
+        }
+        if (valid) startMarch(army, to, false, true);
       }
-    } else if (!isLandAt(to[0], to[1])) {
-      const land = nearestLandPoint(to[0], to[1]);
-      if (!land) continue;
-      to = land;
     }
-    startMarch(army, to, false, true);
   }
   if (strength > 0.01 && Math.random() < 0.14 + strength * 0.62) aiDevelop(humans);
+}
+
+/* -------------------------------------------------- 指挥模式（军团卡片指令） */
+const COMMAND_ORDERS = { attack: '进攻', defend: '防守', rally: '集结', reinforce: '增援' };
+let commandDockSig = '';
+
+function commandArmyRank(a) {
+  const mine = activeFaction();
+  if (mine && a.faction === mine) return 0;
+  if (mine && areAllied(a.faction, mine)) return 1;
+  return 2;
+}
+
+function commandArmiesList() {
+  const mine = activeFaction();
+  const list = state.armies.filter((a) => {
+    if (state.commandFilter === 'mine') return a.faction === mine;
+    if (state.commandFilter === 'ally') return !!mine && a.faction !== mine && areAllied(a.faction, mine);
+    if (state.commandFilter === 'other') return !mine || (a.faction !== mine && !areAllied(a.faction, mine));
+    return true;
+  });
+  return list.slice().sort((a, b) => commandArmyRank(a) - commandArmyRank(b) || (b.troops || 0) - (a.troops || 0));
+}
+
+function commandOrderLabel(a) {
+  if (!a || !a.order) return '';
+  const label = COMMAND_ORDERS[a.order.kind] || '';
+  return a.order.arrived ? label + ' ✓' : label;
+}
+
+function renderCommandDock(force) {
+  if (!state.commandMode || !ui['command-cards']) return;
+  const list = commandArmiesList();
+  const sig = state.commandFilter + '|' + state.commandArmyId + '|' + JSON.stringify(state.commandTargeting) + '|' +
+    list.map((a) => a.id + ':' + Math.round((a.troops || 0) / 500) + ':' + (a.march ? 1 : 0) + ':' + (a.order ? a.order.kind + (a.order.arrived ? 1 : 0) : '') + ':' + (a.status || '')).join(',');
+  if (!force && sig === commandDockSig) return;
+  commandDockSig = sig;
+  let html = '';
+  for (const a of list) {
+    const sel = a.id === state.commandArmyId;
+    const stateText = a.march ? '行军中' : (a.status || '驻守');
+    const order = commandOrderLabel(a);
+    html += '<button class="command-card' + (sel ? ' selected' : '') + '" data-command-army="' + esc(a.id) + '" style="border-left-color:' + esc(a.color || '#d8b26a') + '" title="' + esc((a.title || a.shortTitle || '') + ' · ' + Math.round(a.troops || 0) + ' 人') + '">' +
+      '<span class="cc-title">' + esc(a.shortTitle || a.title || a.faction) + '</span>' +
+      '<span class="cc-meta"><span>' + Math.round((a.troops || 0) / 1000) + 'k · ' + esc(stateText) + '</span>' + (order ? '<em>' + esc(order) + '</em>' : '') + '</span>' +
+      '</button>';
+  }
+  const sc = ui['command-cards'].scrollLeft;
+  ui['command-cards'].innerHTML = html || '<div class="command-empty">没有符合条件的军团</div>';
+  ui['command-cards'].scrollLeft = sc;
+  const army = state.armies.find((a) => a.id === state.commandArmyId) || null;
+  if (ui['command-selected']) ui['command-selected'].textContent = army
+    ? '已选：' + (army.shortTitle || army.title) + ' · ' + nf.format(Math.round(army.troops || 0)) + ' 人 · ' + (army.march ? '行军中' : (army.status || '驻守'))
+    : '尚未选择军团（点上面任意一张卡片）';
+  document.querySelectorAll('#command-orders [data-order]').forEach((b) => {
+    b.classList.toggle('active', !!(state.commandTargeting && state.commandTargeting.kind === b.dataset.order));
+    b.disabled = !army;
+  });
+  if (ui['command-cancel-order']) ui['command-cancel-order'].classList.toggle('hidden', !state.commandTargeting);
+  updateCommandBanner();
+}
+
+function updateCommandBanner() {
+  if (!state.commandMode) return;
+  if (state.commandTargeting) {
+    const a = state.armies.find((x) => x.id === state.commandTargeting.armyId);
+    ui['mode-banner'].classList.remove('hidden');
+    ui['mode-text'].textContent = '指挥 · ' + (a ? (a.shortTitle || a.title) : '') + ' → ' + (COMMAND_ORDERS[state.commandTargeting.kind] || '') + ' · 点击地图选择目标地点（Esc 取消）';
+  } else if (!state.selectedArmy) {
+    ui['mode-banner'].classList.add('hidden');
+  }
+}
+
+function setCommandMode(value) {
+  const on = !!value;
+  if (state.commandMode === on) { if (on) renderCommandDock(true); return; }
+  state.commandMode = on;
+  state.commandTargeting = null;
+  if (!on) state.commandArmyId = null;
+  document.body.classList.toggle('command-mode', on);
+  if (ui['command-dock']) ui['command-dock'].classList.toggle('hidden', !on);
+  if (ui['command-toggle']) ui['command-toggle'].classList.toggle('active', on);
+  if (on) {
+    if (state.deployMode) setDeployMode(false);
+    if (state.claimMode) setClaimMode(false);
+    renderCommandDock(true);
+    toast('已进入指挥模式：点军团卡片 → 选指令 → 点地图目标', '', 3000);
+  } else {
+    ui['mode-banner'].classList.add('hidden');
+    if (state.selectedArmy) renderArmyPanel();
+    toast('已退出指挥模式', '', 1800);
+  }
+}
+
+function cancelCommandTargeting() {
+  if (!state.commandTargeting) return false;
+  state.commandTargeting = null;
+  renderCommandDock(true);
+  return true;
+}
+
+function completeCommandOrder(ll) {
+  const targeting = state.commandTargeting;
+  if (!targeting) return;
+  state.commandTargeting = null;
+  const army = state.armies.find((a) => a.id === targeting.armyId);
+  if (!army) { renderCommandDock(true); return; }
+  let target = [Number(ll[0]), Number(ll[1])];
+  if (!Number.isFinite(target[0]) || !Number.isFinite(target[1])) { renderCommandDock(true); return; }
+  if (army.naval) {
+    if (isLandAt(target[0], target[1])) {
+      const sea = nearestSeaPoint(target[0], target[1]);
+      if (!sea) { toast('目标附近没有可供海军进入的海面。', 'war', 2800); renderCommandDock(true); return; }
+      target = sea;
+    }
+  } else if (!isLandAt(target[0], target[1])) {
+    const land = nearestLandPoint(target[0], target[1]);
+    if (!land) { toast('目标附近没有陆地。', 'war', 2600); renderCommandDock(true); return; }
+    target = land;
+  }
+  if (getDistanceKm([army.lon, army.lat], target) < 60) {
+    toast((army.shortTitle || army.title) + ' 已经在这附近了。', '', 2400);
+    renderCommandDock(true);
+    return;
+  }
+  const kind = targeting.kind;
+  const ok = startMarch(army, target, false, false);
+  if (ok) {
+    army.order = { kind: kind, at: [target[0], target[1]], year: state.currentYear };
+    addEvent('指挥 · ' + (army.shortTitle || army.title) + ' → ' + (COMMAND_ORDERS[kind] || kind) + ' ' + coordText(target[0], target[1]));
+    toast((army.shortTitle || army.title) + ' 接到「' + (COMMAND_ORDERS[kind] || kind) + '」指令 · 前往 ' + coordText(target[0], target[1]), 'good', 2800);
+  }
+  renderCommandDock(true);
+}
+
+function bindCommandMode() {
+  if (ui['command-toggle']) ui['command-toggle'].addEventListener('click', () => setCommandMode(!state.commandMode));
+  if (ui['command-exit']) ui['command-exit'].addEventListener('click', () => setCommandMode(false));
+  if (ui['command-filters']) ui['command-filters'].addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cmd-filter]');
+    if (!b) return;
+    state.commandFilter = b.dataset.cmdFilter;
+    ui['command-filters'].querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+    commandDockSig = '';
+    renderCommandDock(true);
+  });
+  if (ui['command-cards']) ui['command-cards'].addEventListener('click', (e) => {
+    const card = e.target.closest('[data-command-army]');
+    if (!card) return;
+    const id = card.getAttribute('data-command-army');
+    state.commandArmyId = state.commandArmyId === id ? null : id;
+    state.commandTargeting = null;
+    renderCommandDock(true);
+  });
+  if (ui['command-orders']) ui['command-orders'].addEventListener('click', (e) => {
+    const b = e.target.closest('[data-order]');
+    if (b) {
+      const army = state.armies.find((a) => a.id === state.commandArmyId);
+      if (!army) { toast('先点一张军团卡片', '', 2200); return; }
+      state.commandTargeting = { kind: b.dataset.order, armyId: army.id };
+      renderCommandDock(true);
+      return;
+    }
+    if (e.target.closest('#command-cancel-order')) cancelCommandTargeting();
+  });
+  setInterval(() => { if (state.commandMode) renderCommandDock(); }, 1600);
 }
 
 /* -------------------------------------------------- networking */

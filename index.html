@@ -333,8 +333,31 @@
         <div class="timeline-right">
           <button class="panel-hide timeline-hide" id="timeline-hide" title="隐藏时间轴" aria-label="隐藏时间轴" aria-controls="timeline-dock" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20L20 4"/></svg></button>
           <button class="speed-btn" id="speed-btn" title="播放速度 · 1× = 每分钟 4 年">1×</button>
+          <button class="command-toggle" id="command-toggle" title="指挥模式：用军团卡片下达进攻 / 防守 / 集结 / 增援指令">指挥</button>
           <span class="timeline-hint" id="timeline-lock">拖动或点击时间轴</span>
         </div>
+      </div>
+    </footer>
+
+    <footer class="command-dock glass hidden" id="command-dock">
+      <div class="command-head">
+        <div class="command-heading"><b>指挥模式</b><span>点军团卡片 → 选指令 → 点地图目标</span></div>
+        <div class="command-filters" id="command-filters">
+          <button data-cmd-filter="all" class="active">全部</button>
+          <button data-cmd-filter="mine">我方</button>
+          <button data-cmd-filter="ally">盟友</button>
+          <button data-cmd-filter="other">他国</button>
+        </div>
+        <button class="command-exit" id="command-exit">退出指挥</button>
+      </div>
+      <div class="command-cards" id="command-cards"></div>
+      <div class="command-orders" id="command-orders">
+        <span class="command-selected" id="command-selected">尚未选择军团</span>
+        <button data-order="attack">进攻</button>
+        <button data-order="defend">防守</button>
+        <button data-order="rally">集结</button>
+        <button data-order="reinforce">增援</button>
+        <button class="command-cancel hidden" id="command-cancel-order">取消指令</button>
       </div>
     </footer>
 
