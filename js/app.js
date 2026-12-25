@@ -622,14 +622,19 @@ function loadLandMask() {
 }
 
 async function loadBordersData() {
+  // 先拿 gzip 包（2.5 MB），比 7 MB 原始 JSON 小得多，GitHub Pages 这类慢速线路尤其明显
+  if (typeof DecompressionStream === 'function') {
+    try {
+      const gzRes = await fetch('data/borders.json.gz', { cache: 'force-cache' });
+      if (gzRes.ok) {
+        const stream = gzRes.body.pipeThrough(new DecompressionStream('gzip'));
+        return await new Response(stream).json();
+      }
+    } catch (e) { /* 解压失败就退回原始 JSON */ }
+  }
   const jsonRes = await fetch('data/borders.json', { cache: 'force-cache' });
   if (jsonRes.ok) return jsonRes.json();
-  const gzRes = await fetch('data/borders.json.gz', { cache: 'force-cache' });
-  if (gzRes.ok && typeof DecompressionStream === 'function') {
-    const stream = gzRes.body.pipeThrough(new DecompressionStream('gzip'));
-    return new Response(stream).json();
-  }
-  throw new Error('HTTP ' + jsonRes.status + ' / ' + gzRes.status);
+  throw new Error('HTTP ' + jsonRes.status);
 }
 
 async function loadHistory() {
