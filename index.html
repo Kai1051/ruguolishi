@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#06161c">
+  <title>如果历史 · What If History</title>
+  <meta name="description" content="一张可以改写历史的三维地球。拖动时间，观察疆域流转；执掌军团，推演另一种可能。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230a1a20' stroke='%23d8b26a' stroke-width='2'/%3E%3Cpath d='M32 10l4 18 18 4-18 4-4 18-4-18-18-4 18-4z' fill='%23d8b26a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="loader">
+    <div class="loader-mark">
+      <svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="31"/><path d="M40 8l4.2 23.8L68 40l-23.8 4.2L40 72l-4.2-23.8L12 40l23.8-4.2z"/><circle cx="40" cy="40" r="5"/></svg>
+    </div>
+    <div class="loader-title">如果历史<span>WHAT IF HISTORY</span></div>
+    <div class="loader-bar"><i id="loader-bar"></i></div>
+    <div class="loader-status" id="loader-status">正在展开历史长卷…</div>
+  </div>
+
+  <div id="app" class="is-loading">
+    <div class="map-stage">
+      <canvas id="world-map" aria-label="可缩放的三维世界历史地球"></canvas>
+      <canvas id="map-overlay" aria-hidden="true"></canvas>
+      <div class="map-grain" aria-hidden="true"></div>
+      <div class="map-vignette" aria-hidden="true"></div>
+    </div>
+
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="如果历史 首页">
+        <span class="brand-seal">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19"/><path d="M24 6l2.8 15.2L42 24l-15.2 2.8L24 42l-2.8-15.2L6 24l15.2-2.8z"/><circle cx="24" cy="24" r="2.7"/></svg>
+        </span>
+        <span class="brand-lockup"><b>如果历史</b><em>WHAT IF HISTORY</em></span>
+      </a>
+
+      <div class="era-marquee" aria-live="polite">
+        <div class="era-kicker"><span id="era-kicker">CHAPTER 07</span><i></i><span id="era-years">1000 — 1300</span></div>
+        <div class="era-heading-row"><h1 id="era-title">十字与草原</h1><span id="era-en">CROSS &amp; STEPPE</span></div>
+        <p id="era-sub">十字军与草原帝国，把旧大陆拉进同一个时代。</p>
+      </div>
+
+      <div class="top-actions">
+        <button class="icon-btn music-btn" id="music-btn" title="背景音乐" aria-label="背景音乐" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="music-wave" d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.5 8.5 0 0 1 0 12"/><path class="music-slash" d="M4 20L20 4"/></svg>
+        </button>
+        <button class="icon-btn hud-top-btn" id="hud-top-btn" title="隐藏界面 (H)" aria-label="隐藏界面">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20L20 4"/></svg>
+          <span class="hud-btn-label">隐藏</span>
+        </button>
+        <button class="icon-btn save-btn" id="saves-btn" title="历史存档 (Ctrl+S)" aria-label="历史存档">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg>
+        </button>
+        <button class="icon-btn" id="help-btn" title="操作指南" aria-label="操作指南">?</button>
+        <button class="settings-btn" id="settings-btn" aria-expanded="false" aria-controls="settings-drawer">
+          <span class="live-dot" id="live-dot"></span>
+          <span id="connection-label">单机推演</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/><path d="M8.6 12.6a4.8 4.8 0 0 1 6.8 0M5.4 9.3a9.4 9.4 0 0 1 13.2 0M19.7 3.2l-2.1 2.1M4.3 3.2l2.1 2.1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <button class="recorder-toggle glass" id="recorder-toggle" title="录制模式" aria-label="录制模式">
+      <span class="rec-dot" id="rec-dot"></span><span id="rec-toggle-label">录制</span>
+    </button>
+
+    <aside class="recorder-panel glass hidden" id="recorder-panel" aria-hidden="true">
+      <div class="recorder-head"><div><span class="panel-topline">历史录像</span><h3>录制模式</h3></div><button class="drawer-close" id="recorder-close" aria-label="关闭录制面板">×</button></div>
+      <p class="recorder-note">记录当前历史的推进过程；播放时可以自由拖拽、缩放视角。</p>
+      <label class="recorder-name-label">录像名称<input id="recorder-name" maxlength="24" placeholder="给这段历史命名"></label>
+      <div class="recorder-controls">
+        <button class="action-primary" id="recorder-start">开始录制</button>
+        <button class="action-ghost hidden" id="recorder-stop">停止录制</button>
+      </div>
+      <div class="recorder-status" id="recorder-status">尚未开始录制</div>
+      <div class="recorder-list" id="recorder-list"></div>
+    </aside>
+
+    <div class="replay-bar glass hidden" id="replay-bar">
+      <button id="replay-play" aria-label="播放/暂停">❚❚</button>
+      <input type="range" id="replay-seek" min="0" max="0" value="0" aria-label="播放进度">
+      <span id="replay-time">0 / 0</span>
+      <button id="replay-speed">1×</button>
+      <button id="replay-exit">退出录像</button>
+    </div>
+
+    <aside class="chronicle glass" id="chronicle">
+      <div class="panel-topline"><span>时代档案</span><div class="panel-meta"><span id="chronicle-year">公元 1000 年</span><button class="panel-hide" id="chronicle-hide" title="隐藏时代档案" aria-label="隐藏时代档案" aria-controls="chronicle" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20L20 4"/></svg></button></div></div>
+      <div class="chronicle-heading">
+        <span class="chapter-mark" id="chapter-mark">07</span>
+        <div><h2 id="chronicle-title">十字与草原</h2><p id="chronicle-kicker">CROSS &amp; STEPPE</p></div>
+      </div>
+      <p class="chronicle-body" id="chronicle-body"></p>
+      <blockquote id="chronicle-quote"></blockquote>
+
+      <div class="stat-ribbon">
+        <div><b id="stat-powers">—</b><span>政权</span></div>
+        <div><b id="stat-cities">—</b><span>名城</span></div>
+        <div><b id="stat-armies">—</b><span>军团</span></div>
+      </div>
+
+      <div class="section-label"><span>在地势力</span><span id="power-count">TOP 6</span></div>
+      <div class="power-list" id="power-list"></div>
+
+      <div class="section-label events-label"><span>史线纪要</span><span id="event-count">LIVE</span></div>
+      <div class="event-log" id="event-log"></div>
+    </aside>
+
+    <button class="panel-reveal panel-reveal-left hidden" id="chronicle-reveal" title="显示时代档案" aria-label="显示时代档案" aria-controls="chronicle" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg><span>时代档案</span></button>
+
+    <aside class="right-stack">
+      <section class="resource-dock glass" id="resource-dock">
+        <div class="resource-head"><span>国力</span><small>+100 金 · +1,000 人力 / 秒</small><button class="panel-hide" id="resource-hide" title="隐藏国力栏" aria-label="隐藏国力栏" aria-controls="resource-dock" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20L20 4"/></svg></button></div>
+        <div class="resource-row"><span>金钱</span><b id="res-money">5,000</b></div>
+        <div class="resource-row"><span>人力</span><b id="res-manpower">20,000</b></div>
+        <div class="resource-row"><span>港口</span><b id="res-ports">0</b></div>
+        <div class="resource-actions"><button id="build-army-btn">建军</button><button id="build-port-btn">建港</button><button id="infra-btn">设施</button><button id="tech-tree-btn">科技树</button><button id="diplomacy-btn">外交</button></div>
+        <div class="unit-picker">
+          <button class="unit-detail-toggle" id="unit-detail-toggle" aria-expanded="false">兵种详情 <span id="unit-detail-arrow">▸</span></button>
+          <div class="unit-detail hidden" id="unit-detail"></div>
+          <span>建军兵种</span><select id="build-unit"></select><small id="build-unit-cost">—</small>
+        </div>
+        <div class="my-armies">
+          <div class="my-armies-head"><span>我的军队</span><small id="my-armies-count">0</small></div>
+          <div class="my-armies-list" id="my-armies-list"></div>
+          <div class="army-rename hidden" id="army-rename">
+            <input id="army-rename-input" maxlength="28" placeholder="输入军团名称" autocomplete="off">
+            <button id="army-rename-save">确定</button><button id="army-rename-cancel">取消</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="army-panel glass hidden" id="army-panel" aria-live="polite">
+        <div class="panel-topline"><span>军团档案</span><div class="panel-meta"><span id="army-period">—</span><button class="panel-hide" id="army-hide" title="隐藏军团档案" aria-label="隐藏军团档案" aria-controls="army-panel" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20L20 4"/></svg></button></div></div>
+        <div class="army-faction-row">
+          <span class="faction-swatch" id="army-swatch"></span>
+          <div><p id="army-faction">势力</p><h3 id="army-title">军团</h3></div>
+          <span class="army-badge" id="army-badge">受你节制</span>
+        </div>
+        <div class="army-numbers">
+          <div><span>兵力</span><b id="army-troops">—</b></div>
+          <div><span>士气</span><b id="army-morale">—</b></div>
+          <div><span>状态</span><b id="army-status">驻守</b></div>
+        </div>
+        <div class="morale-bar"><i id="army-morale-bar"></i></div>
+        <div class="army-supply hidden" id="army-supply"><i></i><span>己方控制区</span><b id="army-supply-text">自动补给中</b></div>
+        <div class="army-tech" id="army-tech"><span>军备</span><b id="army-tech-name">—</b><small id="army-tech-points">—</small><button id="army-tech-research" title="研发下一代军备">研发</button></div>
+        <p class="army-order" id="army-order">点击地图任意位置，下达行军命令。抵达敌军附近将自动交战。</p>
+        <div class="army-actions" id="army-actions">
+          <button class="action-primary" id="army-focus">定位军团</button>
+          <button class="action-ghost hidden" id="army-stop">停止行军</button>
+          <button class="action-ghost hidden" id="army-claim">划线占领</button>
+          <button class="action-ghost hidden" id="army-ambush">设伏</button>
+          <button class="action-ghost hidden" id="army-explore">派出探索队</button>
+          <button class="action-ghost hidden" id="army-fort">修建工事</button>
+          <button class="action-ghost hidden" id="army-fort-remove">拆除工事</button>
+          <button class="action-ghost hidden" id="army-card">卡牌战斗</button>
+          <button class="action-ghost hidden" id="army-colony">建立殖民地</button>
+          <button class="action-ghost hidden" id="army-develop">开发区域</button>
+          <button class="action-primary hidden" id="army-takeover">接管此国</button>
+          <button class="action-ghost" id="army-recruit">征兵</button>
+          <button class="action-ghost" id="army-cancel">取消选中</button>
+        </div>
+        <div class="army-lock hidden" id="army-lock">此军团由其他统帅节制</div>
+      </section>
+
+      <section class="hint-panel glass" id="hint-panel">
+        <div class="panel-topline"><span>统帅手册</span><span>FIELD NOTES</span><button class="panel-hide" id="hint-hide" title="隐藏统帅手册" aria-label="隐藏统帅手册" aria-controls="hint-panel" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20L20 4"/></svg></button></div>
+        <h3>执掌一支军团</h3>
+        <div class="hint-step"><b>01</b><p>点击地图上的军队图标。带金色光环的军团属于你。</p></div>
+        <div class="hint-step"><b>02</b><p>选中己方军团后，点击地图或敌军军队图标会优先行军；点自己的军队图标取消选中。点击他国军队图标可以查看，单机中还能「接管此国」；渡河会损失兵力和士气。</p></div>
+        <div class="hint-step"><b>03</b><p>时间轴默认以每分钟 4 年前进；每个国家按面积拥有 2—5 支军团，每支初始 9—10 万人。己方控制区会自动补给，非海军跨海航渡速度是陆地的 1/3，海军航行速度与陆军相同。</p></div>
+        <div class="hint-step"><b>04</b><p>右侧「国力」显示金钱与人力，每秒获得 100 金、1,000 人力。点击「建军」后在地图选位置部署新军；点击「科技树」按时代购买军备。3 秒内征兵 7 次会引发 2 万人反叛军。</p></div>
+        <button class="text-link" id="guide-link">查看完整指南 <span>↗</span></button>
+      </section>
+
+      <div class="online-chip glass" id="online-chip">
+        <span class="signal-bars"><i></i><i></i><i></i></span>
+        <div><b id="online-text">单机推演</b><small id="online-sub">所有军团均可调动</small></div>
+      </div>
+    </aside>
+
+    <aside class="diplomacy-panel hidden" id="diplomacy-panel" aria-hidden="true">
+      <div class="tech-head"><div><span class="panel-topline">外交</span><h3>同盟与关系</h3></div><button class="drawer-close" id="diplomacy-close" aria-label="关闭外交">×</button></div>
+      <div class="diplomacy-summary" id="diplomacy-summary">—</div>
+      <div class="diplomacy-allies" id="diplomacy-allies"></div>
+      <div class="diplomacy-list" id="diplomacy-list"></div>
+    </aside>
+
+    <aside class="infra-panel hidden" id="infra-panel" aria-hidden="true">
+      <div class="tech-head"><div><span class="panel-topline">港口与航线</span><h3>海事设施</h3></div><button class="drawer-close" id="infra-close" aria-label="关闭设施面板">×</button></div>
+      <div class="infra-summary" id="infra-summary">—</div>
+      <div class="infra-subhead">己方港口</div>
+      <div class="infra-list" id="infra-ports"></div>
+      <div class="infra-subhead">建立航线</div>
+      <div class="route-maker">
+        <select id="route-from" aria-label="出发港口"></select>
+        <select id="route-to" aria-label="目的国家"></select>
+        <button id="route-build">建立航线</button>
+      </div>
+      <div class="infra-note">航线不再消耗货船或客船；只要己方港口与别国建立联系即可持续产生收入。</div>
+      <div class="infra-list" id="infra-routes"></div>
+      <div class="infra-subhead">城市</div>
+      <div class="infra-city-row"><button id="infra-city-build">在当前选中军团位置建城</button><small id="infra-city-hint">先选中一支己方陆军</small></div>
+    </aside>
+
+    <section class="card-battle hidden" id="card-battle" aria-hidden="true">
+      <div class="card-battle-shell">
+        <canvas id="card-3d" aria-hidden="true"></canvas>
+        <div class="card-play-stage" id="card-play-stage"><div class="card-play-card" id="card-play-card"></div></div>
+        <header class="card-battle-head">
+          <div><span class="panel-topline">TACTICAL CARD BATTLE</span><h3>战术卡牌战</h3></div>
+          <b id="card-title">遭遇战</b>
+          <button id="card-close" aria-label="退出卡牌战斗">×</button>
+        </header>
+        <div class="card-battle-layout">
+          <aside class="card-terrain">
+            <h4>战场地形</h4>
+            <div id="card-terrain"></div>
+            <p class="card-terrain-note">战斗模式下，己方军团只能在战场 500 km 内机动。</p>
+          </aside>
+          <main class="card-battle-main">
+            <div class="card-sides">
+              <div class="card-side player"><span>我方</span><b id="card-player-name">—</b><small id="card-player-stats">—</small></div>
+              <div class="card-side enemy"><span>敌方</span><b id="card-enemy-name">—</b><small id="card-enemy-stats">—</small><div class="enemy-hand" id="card-enemy-hand"></div></div>
+            </div>
+            <div class="card-log" id="card-log"></div>
+            <div class="card-hand" id="card-hand"></div>
+            <div class="card-controls">
+              <span id="card-energy">指挥点 0/0</span>
+              <span id="card-turn">回合 1</span>
+              <button id="card-end"><span class="end-icon">➜</span><span>结束回合</span></button>
+            </div>
+          </main>
+        </div>
+      </div>
+    </section>
+
+    <aside class="tech-tree-panel hidden" id="tech-tree-panel" aria-hidden="true">
+      <div class="tech-head"><div><span class="panel-topline">科技树</span><h3>军备演进</h3></div><button class="drawer-close" id="tech-tree-close" aria-label="关闭科技树">×</button></div>
+      <div class="tech-summary" id="tech-summary">—</div>
+      <div class="tech-nodes" id="tech-nodes"></div>
+    </aside>
+
+    <button class="panel-reveal panel-reveal-right hidden" id="resource-reveal" title="显示国力栏" aria-label="显示国力栏" aria-controls="resource-dock" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg><span>国力</span></button>
+    <button class="panel-reveal panel-reveal-right hidden" id="hint-reveal" title="显示统帅手册" aria-label="显示统帅手册" aria-controls="hint-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg><span>统帅手册</span></button>
+    <button class="panel-reveal panel-reveal-right hidden" id="army-reveal" title="显示军团档案" aria-label="显示军团档案" aria-controls="army-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg><span>军团档案</span></button>
+
+    <div class="mode-banner hidden" id="mode-banner">
+      <span class="mode-pulse"></span>
+      <div><b>行军模式</b><span id="mode-text">点击地图或敌军军队图标行军 · 点自己的军队图标取消</span></div>
+      <button id="mode-exit" aria-label="退出行军模式">×</button>
+    </div>
+
+    <div class="battle-result" id="battle-result" role="status" aria-live="polite">
+      <span class="battle-result-icon" aria-hidden="true">⚔</span>
+      <div class="battle-result-copy"><b id="battle-result-title">击退敌人</b><p id="battle-result-text"></p></div>
+      <button id="battle-result-close" aria-label="关闭战报">×</button>
+    </div>
+
+    <div class="world-broadcast" id="world-broadcast" role="status" aria-live="polite">
+      <span class="broadcast-pulse" aria-hidden="true"></span>
+      <b>世界广播</b>
+      <p id="world-broadcast-text"></p>
+      <button id="world-broadcast-close" aria-label="关闭世界广播">×</button>
+    </div>
+
+    <div class="map-controls">
+      <div class="zoom-stack">
+        <button id="zoom-in" title="放大" aria-label="放大">+</button>
+        <span class="zoom-divider"></span>
+        <button id="zoom-out" title="缩小" aria-label="缩小">−</button>
+      </div>
+      <button class="round-control" id="reset-view" title="重置视野" aria-label="重置视野">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3"/><path d="M12 8.3l1.2 2.5 2.5 1.2-2.5 1.2-1.2 2.5-1.2-2.5L8.3 12l2.5-1.2z" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button class="round-control" id="hide-hud" title="隐藏界面 (H)" aria-label="隐藏界面" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20L20 4"/></svg>
+      </button>
+      <div class="map-readout" id="coords"><span id="coord-text">45.0°E · 8.0°N</span><small id="zoom-text">1.0×</small></div>
+    </div>
+
+    <div class="map-legend glass">
+      <span class="legend-item"><i class="legend-dot"></i>历史名城</span>
+      <span class="legend-item"><i class="legend-army"></i>军团</span>
+      <span class="legend-item"><i class="legend-border"></i>势力疆界</span>
+      <span class="legend-item"><i class="legend-river"></i>主要河流</span>
+      <span class="legend-hint">滚轮缩放 · 拖拽旋转</span>
+    </div>
+
+    <div class="map-tooltip" id="map-tooltip"></div>
+
+    <footer class="timeline-dock glass" id="timeline-dock">
+      <div class="timeline-top">
+        <div class="now-cluster">
+          <button class="play-btn" id="play-btn" aria-label="播放历史">
+            <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+            <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+          </button>
+          <div class="now-copy">
+            <div class="now-year" id="current-year">公元 1000 年</div>
+            <div class="now-detail" id="current-detail">北宋咸平三年 · 维京远航</div>
+          </div>
+        </div>
+
+        <div class="timeline-middle">
+          <div class="timeline-toolbar">
+            <span class="timeline-caption">时间跨度</span>
+            <button class="span-step" id="span-minus" aria-label="缩小时间跨度">−</button>
+            <button class="span-value" id="span-display">1,500 年</button>
+            <button class="span-step" id="span-plus" aria-label="扩大时间跨度">+</button>
+            <div class="span-presets" id="span-presets">
+              <button data-span="300">300年</button>
+              <button data-span="1000">1000年</button>
+              <button data-span="2000">2000年</button>
+              <button data-span="all">全部</button>
+            </div>
+          </div>
+          <div class="timeline-track" id="timeline-track" tabindex="0" role="slider" aria-label="历史时间轴" aria-valuemin="-3000" aria-valuemax="2025" aria-valuenow="1000">
+            <div class="timeline-line"></div>
+            <div class="timeline-progress" id="timeline-progress"></div>
+            <div class="timeline-ticks" id="timeline-ticks"></div>
+            <div class="timeline-playhead" id="timeline-playhead">
+              <span class="playhead-stem"></span>
+              <span class="playhead-knob"></span>
+              <span class="playhead-year" id="playhead-year">1000</span>
+            </div>
+          </div>
+          <div class="timeline-endpoints"><span id="range-start">500</span><span id="range-end">2000</span></div>
+        </div>
+
+        <div class="timeline-right">
+          <button class="panel-hide timeline-hide" id="timeline-hide" title="隐藏时间轴" aria-label="隐藏时间轴" aria-controls="timeline-dock" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20L20 4"/></svg></button>
+          <button class="speed-btn" id="speed-btn" title="播放速度 · 1× = 每分钟 4 年">1×</button>
+          <span class="timeline-hint" id="timeline-lock">拖动或点击时间轴</span>
+        </div>
+      </div>
+    </footer>
+
+    <button class="timeline-reveal hidden" id="timeline-reveal" title="显示时间轴" aria-label="显示时间轴" aria-controls="timeline-dock" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg><span>时间轴</span>
+    </button>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+
+    <button class="hud-restore hidden" id="hud-restore" title="显示界面 (H)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg>
+      <span>显示界面</span><kbd>H</kbd>
+    </button>
+  </div>
+
+  <div class="drawer-scrim" id="drawer-scrim"></div>
+  <aside class="settings-drawer" id="settings-drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div><span class="panel-topline">控制台</span><h2>设置与联机</h2></div>
+      <button class="drawer-close" id="settings-close" aria-label="关闭设置">×</button>
+    </div>
+    <div class="settings-tabs" role="tablist">
+      <button class="settings-tab active" data-tab="display">显示</button>
+      <button class="settings-tab" data-tab="save">存档</button>
+      <button class="settings-tab" data-tab="online">联机</button>
+      <button class="settings-tab" data-tab="about">关于</button>
+    </div>
+
+    <div class="settings-body">
+      <section class="tab-panel active" id="tab-display">
+        <div class="setting-group">
+          <div class="setting-title"><b>地图光景</b><span>MAP ATMOSPHERE</span></div>
+          <label class="range-row">
+            <span>地形强度</span><output id="out-terrain">90%</output>
+            <input type="range" id="set-terrain" min="20" max="100" value="90">
+          </label>
+          <label class="range-row">
+            <span>疆界浓度</span><output id="out-borders">42%</output>
+            <input type="range" id="set-borders" min="0" max="80" value="42">
+          </label>
+          <label class="range-row">
+            <span>地名密度</span><output id="out-labels">100%</output>
+            <input type="range" id="set-labels" min="40" max="140" value="100">
+          </label>
+        </div>
+        <div class="setting-group">
+          <div class="setting-title"><b>图层</b><span>LAYERS</span></div>
+          <label class="toggle-row"><span>经纬网</span><input type="checkbox" id="set-graticule" checked><i></i></label>
+          <label class="toggle-row"><span>势力名称</span><input type="checkbox" id="set-polities" checked><i></i></label>
+          <label class="toggle-row"><span>地图动画</span><input type="checkbox" id="set-animations" checked><i></i></label>
+        </div>
+        <div class="setting-group">
+          <div class="setting-title"><b>声音</b><span>AUDIO</span></div>
+          <label class="toggle-row"><span>背景音乐</span><input type="checkbox" id="set-music" checked><i></i></label>
+          <label class="range-row">
+            <span>音乐音量</span><output id="out-music-volume">35%</output>
+            <input type="range" id="set-music-volume" min="0" max="100" value="35">
+          </label>
+          <p class="microcopy">首次点击页面后开始播放。音乐由 Web Audio 实时生成，不依赖外部音频文件。</p>
+        </div>
+        <div class="setting-group">
+          <div class="setting-title"><b>沉浸</b><span>IMMERSION</span></div>
+          <button class="wide-action" id="enter-immersive">隐藏全部 HUD · 只看三维地球</button>
+          <p class="microcopy">按 H 可以随时隐藏或恢复界面。隐藏后右下角会保留一个极小的恢复按钮。</p>
+        </div>
+        <div class="setting-group">
+          <div class="setting-title"><b>AI 强度</b><span>OPPONENT</span></div>
+          <label class="range-row">
+            <span>推演强度</span><output id="out-ai-strength">35% · 温和</output>
+            <input type="range" id="set-ai-strength" min="0" max="100" step="5" value="35">
+          </label>
+          <p class="microcopy">调低后 AI 征兵、建军和购买科技会变慢；调到 0 时 AI 仍会自主行军，但不会征兵、建军或购买科技。</p>
+        </div>
+        <div class="setting-group">
+          <div class="setting-title"><b>推演</b><span>CAMPAIGN</span></div>
+          <button class="wide-ghost" id="reset-history">重置所有战果与军团</button>
+          <p class="microcopy">时间轴移动会重组当前时代的军团。你的行军与占领只属于这条“如果”的历史线。</p>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-save">
+        <div class="save-head">
+          <div><span class="panel-topline">历史线 · 本地存储</span><h3>你的存档</h3></div>
+          <span id="save-count">0 / 12</span>
+        </div>
+        <p class="microcopy">保存当前年份、视野、军团、战果与推演纪要。存档保存在本机浏览器，最多 12 个。联机房间中请先离开房间再载入。</p>
+        <div class="save-create">
+          <input id="save-name" maxlength="40" placeholder="给这条历史线起个名字（可留空）" autocomplete="off">
+          <button class="action-primary" id="save-new">保存当前进度</button>
+        </div>
+        <div class="save-empty" id="save-empty">
+          <span class="save-empty-mark">◫</span>
+          <b>还没有存档</b>
+          <p>把此刻的地图、军团与战果写进时间线。</p>
+        </div>
+        <div class="save-list" id="save-list"></div>
+      </section>
+
+      <section class="tab-panel" id="tab-online">
+        <div class="net-head">
+          <div><span class="net-dot" id="net-dot"></span><b id="net-status">尚未联机</b></div>
+          <span id="net-ping">—</span>
+        </div>
+        <p class="microcopy">创建房间，把口令发给朋友。每位统帅只能认领一个国家；房主掌握共同的时间轴。</p>
+        <div class="net-form">
+          <label><span>你的称呼</span><input id="player-name" maxlength="16" placeholder="例如：长安客"></label>
+          <label><span>房间口令</span><input id="room-code-input" maxlength="8" placeholder="六位字母数字" autocomplete="off"></label>
+          <div class="net-buttons"><button class="action-primary" id="create-room">创建房间</button><button class="action-ghost" id="join-room">加入房间</button></div>
+          <div class="net-error" id="net-error"></div>
+        </div>
+        <div class="room-box hidden" id="room-box">
+          <div class="room-code-row"><div><span>房间口令</span><b id="room-code-display">——</b></div><button class="copy-btn" id="copy-room">复制</button></div>
+          <div class="room-role" id="room-role">你是房主 · 时间轴由你控制</div>
+          <div class="members-head"><span>在场统帅</span><span id="member-count">1 人</span></div>
+          <div class="members-list" id="members-list"></div>
+          <label class="country-pick"><span>认领国家</span><select id="country-select"></select></label>
+          <button class="action-primary full" id="claim-country">确认认领</button>
+          <div class="room-chat">
+            <div class="chat-log" id="room-chat-log"></div>
+            <div class="chat-input"><input id="chat-input" maxlength="120" placeholder="向房间发送战报…"><button id="chat-send">发送</button></div>
+          </div>
+          <button class="text-link danger" id="leave-room">离开房间</button>
+        </div>
+        <div class="server-note"><span>联机服务</span><code id="server-address">—</code></div>
+      </section>
+
+      <section class="tab-panel" id="tab-about">
+        <div class="about-mark">
+          <svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="30"/><path d="M40 8l4.2 23.8L68 40l-23.8 4.2L40 72l-4.2-23.8L12 40l23.8-4.2z"/></svg>
+        </div>
+        <h3>历史没有如果，<br>所以我们做了一张。</h3>
+        <p>「如果历史」是一颗可以改写历史的三维地球。拖动时间轴，观察政权、国界与名城如何流转；旋转地球、选中军团，向任意方向发出行军命令，让另一种可能发生。</p>
+        <div class="about-grid">
+          <div><b>01</b><span>边界数据</span><p>Historical Basemaps · André Ourednik（GPL-3.0）</p></div>
+          <div><b>02</b><span>地形底图</span><p>NASA Blue Marble / WebGL Earth 地形纹理</p></div>
+          <div><b>03</b><span>推演框架</span><p>Canvas 2D · 原生 WebSocket · 无外部运行时依赖</p></div>
+        </div>
+        <p class="microcopy">历史边界为学术研究的简化重建，不适合作为领土争议或精确历史依据。城市名称与年代为叙事性整理。</p>
+      </section>
+    </div>
+  </aside>
+
+  <div class="help-overlay hidden" id="help-overlay">
+    <div class="help-card glass">
+      <div class="drawer-head"><div><span class="panel-topline">战地手册</span><h2>如何改变历史</h2></div><button class="drawer-close" id="help-close" aria-label="关闭指南">×</button></div>
+      <div class="help-steps">
+        <div><b>01 · 时间</b><h3>拖动时间轴</h3><p>左右拖动金色指针，或点击轨道任意位置。用「时间跨度」缩放时间视野，追溯更长的历史。</p></div>
+        <div><b>02 · 军团</b><h3>指挥你的国家</h3><p>带金色光环的军团属于你。选中后点击地图行军。点击他国军队图标可以查看；单机模式中可点击「接管此国」，让 AI 接手你原来的国家。</p></div>
+        <div><b>03 · 改写</b><h3>让 AI 替你推演世界</h3><p>除玩家控制的祖国外，其他国家由 AI 自动行军、交战和推进边界。战胜后，新的控制区会沿实际国界生成，而不是圆形范围。行军渡过主要河流会损失兵力和士气。</p></div>
+        <div><b>04 · 联机</b><h3>各掌一国</h3><p>从右上角设置进入联机。房主控制共同时间轴，每位玩家认领一个国家；同一国家只有一位统帅，所有未被认领的国家由 AI 控制。</p></div>
+        <div><b>05 · 存档</b><h3>留住另一种可能</h3><p>右上角的存档按钮可以保存当前年份、视野、军团位置、战果和纪要。可以建立多个存档，随时载入或覆盖。</p></div>
+        <div><b>06 · 沉浸</b><h3>只看地图</h3><p>时代档案和军团档案的右上角各有一个眼睛按钮，可以单独收起；屏幕边缘会出现恢复页签。按 H 或点击右上角「隐藏」则隐藏全部 HUD，把屏幕留给三维地球。按 H 或点击右下角的小按钮恢复。</p></div>
+      </div>
+      <div class="help-keys"><span>滚轮 · 缩放</span><span>拖拽 · 旋转地球</span><span>双击 · 放大</span><span>方向键 · 旋转</span><span>+ / − / 0 · 缩放 / 复位</span><span>H · 隐藏界面</span><span>Ctrl + S · 存档</span><span>空格 · 播放 / 暂停</span></div>
+    </div>
+  </div>
+
+  <script>
+    // 通过 file:// 双击打开时，浏览器会阻止 ES 模块加载，页面会一直停在加载画面。
+    // 这里给出明确提示，并引导到本地服务器地址。
+    (function () {
+      if (location.protocol !== 'file:') return;
+      function show() {
+        var loader = document.getElementById('loader');
+        if (!loader) return;
+        loader.innerHTML =
+          '<div style="max-width:560px;margin:0 auto;text-align:center;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#e8dcc0;">' +
+          '<div style="font-size:22px;letter-spacing:.08em;margin-bottom:14px;">请通过本地服务器打开</div>' +
+          '<p style="line-height:1.9;color:#b9a882;margin:0 0 18px;">直接双击 index.html 会被浏览器的安全策略拦住，页面会一直停在加载画面。<br>请双击同目录下的 <b style="color:#d8b26a;">启动.bat</b>，或先运行 <code style="color:#d8b26a;">node server.mjs</code>，再访问：</p>' +
+          '<p style="font-size:20px;margin:0 0 20px;"><a href="http://127.0.0.1:4173" style="color:#d8b26a;">http://127.0.0.1:4173</a></p>' +
+          '<p style="font-size:12px;color:#8a7f66;">提示：把网址复制到地址栏，不要用文件路径。</p>' +
+          '</div>';
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show);
+      else show();
+    })();
+  </script>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
