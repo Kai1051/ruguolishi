@@ -1,0 +1,15 @@
+{
+  "name": "ruguo-lishi",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "如果历史 — 可以改写历史的三维世界地图",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

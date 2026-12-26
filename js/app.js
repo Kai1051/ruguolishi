@@ -22,7 +22,7 @@ const COMBAT_RANGE_KM = 360;
 const COORD_TICK_MS = 5200;
 const INITIAL_MORALE = 95;
 const CARD_BATTLE_RANGE_KM = 500;
-const CARD_LIBRARY = [
+const CARD_LIBRARY_ANCIENT = [
   { id: 'assault', name: '步兵突击', cost: 1, damage: 6200, desc: '正面推进，造成稳定伤害。' },
   { id: 'artillery', name: '炮兵齐射', cost: 2, damage: 10800, desc: '重火力覆盖，适合攻坚。' },
   { id: 'cavalry', name: '骑兵冲锋', cost: 2, damage: 9000, desc: '高机动突击，丘陵地形略受限制。' },
@@ -32,6 +32,45 @@ const CARD_LIBRARY = [
   { id: 'supply', name: '紧急补给', cost: 1, heal: 6200, desc: '补充兵员，但不会超过上限。' },
   { id: 'recon', name: '战场侦察', cost: 1, draw: 2, shield: 1800, desc: '抽两张牌，并预判敌军行动。' }
 ];
+const CARD_LIBRARIES = {
+  gunpowder: [
+    { id: 'volley', name: '火枪齐射', cost: 1, damage: 7600, desc: '一排枪声，正面齐射。' },
+    { id: 'cannonade', name: '火炮轰击', cost: 2, damage: 11800, desc: '重炮轰城，攻坚利器。' },
+    { id: 'charge', name: '骠骑冲锋', cost: 2, damage: 9800, desc: '高速骑兵的突击。' },
+    { id: 'redoubt', name: '筑垒固守', cost: 1, shield: 8000, desc: '垒土为墙，挡住下一轮伤害。' },
+    { id: 'night-raid', name: '夜袭敌营', cost: 2, damage: 9200, terrainBonus: true, desc: '趁夜突袭，山林中威力更大。' },
+    { id: 'drum', name: '战鼓激励', cost: 1, morale: 10, shield: 3000, desc: '战鼓催阵，士气大涨。' },
+    { id: 'supply-wagon', name: '辎重补给', cost: 1, heal: 7000, desc: '粮草弹药送到前线。' },
+    { id: 'scout', name: '斥候侦察', cost: 1, draw: 2, shield: 2000, desc: '轻骑打探，看清敌阵。' }
+  ],
+  industrial: [
+    { id: 'volley-fire', name: '线列齐射', cost: 1, damage: 8200, desc: '线列步兵排枪齐射。' },
+    { id: 'field-artillery', name: '野战炮击', cost: 2, damage: 12400, desc: '野战炮兵覆盖射击。' },
+    { id: 'cavalry-charge', name: '骑兵冲锋', cost: 2, damage: 10400, desc: '乘胜追击，冲击敌阵。' },
+    { id: 'trench', name: '战壕固守', cost: 1, shield: 8600, desc: '挖壕据守，减少伤亡。' },
+    { id: 'flank', name: '迂回包抄', cost: 2, damage: 9600, terrainBonus: true, desc: '绕到敌军侧后发起突袭。' },
+    { id: 'march-band', name: '军乐鼓劲', cost: 1, morale: 10, shield: 3000, desc: '军乐声中重整队列。' },
+    { id: 'supply-train', name: '补给车队', cost: 1, heal: 7600, desc: '辎重车队送来补给。' },
+    { id: 'recon-rider', name: '侦察骑兵', cost: 1, draw: 2, shield: 2200, desc: '侦察骑兵带回敌情。' }
+  ],
+  modern: [
+    { id: 'infantry-assault', name: '步兵突击', cost: 1, damage: 9000, desc: '现代步兵的协同突击。' },
+    { id: 'artillery-barrage', name: '炮兵覆盖', cost: 2, damage: 13500, desc: '密集炮火覆盖目标区域。' },
+    { id: 'armor-push', name: '装甲突击', cost: 2, damage: 13000, desc: '装甲集群的闪电冲击。' },
+    { id: 'bunker', name: '构筑掩体', cost: 1, shield: 9000, desc: '掘壕筑垒，抵挡下一轮伤害。' },
+    { id: 'night-strike', name: '夜间突袭', cost: 2, damage: 10000, terrainBonus: true, desc: '夜视装备下的突袭。' },
+    { id: 'medic', name: '战地医疗', cost: 1, morale: 8, heal: 5000, shield: 2600, desc: '战地救护，恢复士气与兵力。' },
+    { id: 'air-support', name: '空中支援', cost: 2, damage: 12000, desc: '呼叫空中火力支援。' },
+    { id: 'elint', name: '电子侦察', cost: 1, draw: 2, shield: 2000, desc: '截获敌情，预判对手行动。' }
+  ]
+};
+function cardLibraryForYear(year) {
+  const y = Number(year) || 1000;
+  if (y < 1300) return CARD_LIBRARY_ANCIENT;
+  if (y < 1700) return CARD_LIBRARIES.gunpowder;
+  if (y < 1900) return CARD_LIBRARIES.industrial;
+  return CARD_LIBRARIES.modern;
+}
 const COMBAT_TICK_MS = 1300;
 const TECH_TICK_MS = 2600;
 const ECONOMY_TICK_MS = 1000;
@@ -93,14 +132,18 @@ const UNIT_TYPES = [
   { id: 'dragoon', from: 1700, to: 1900, name: '龙骑兵', money: 1.35, manpower: 1.10, attack: 1.22, defense: 0.96, speed: 1.18 },
   { id: 'field-gun', from: 1700, to: 1900, name: '野战炮兵', money: 1.70, manpower: 1.18, attack: 1.55, defense: 0.84, speed: 0.80 },
   { id: 'infantry', from: 1900, to: 3000, name: '现代化步兵', money: 1.15, manpower: 1.02, attack: 1.22, defense: 1.16, speed: 1.00 },
-  { id: 'armor', from: 1900, to: 3000, name: '装甲部队', money: 1.85, manpower: 1.20, attack: 1.65, defense: 1.30, speed: 1.12 },
-  { id: 'spg', from: 1900, to: 3000, name: '自行火炮', money: 2.00, manpower: 1.22, attack: 1.78, defense: 1.00, speed: 0.92 }
+  { id: 'armor', from: 1900, to: 3000, name: '主战坦克', money: 1.85, manpower: 1.20, attack: 1.65, defense: 1.30, speed: 1.12 },
+  { id: 'spg', from: 1900, to: 3000, name: '自行火炮', money: 2.00, manpower: 1.22, attack: 1.78, defense: 1.00, speed: 0.92 },
+  { id: 'expert', from: -3000, to: 3000, name: '专家', money: 1.90, manpower: 1.45, attack: 1.90, defense: 1.45, speed: 1.18 },
+  { id: 'tank', from: -3000, to: 3000, name: '装甲部队', money: 3.20, manpower: 2.40, attack: 3.66, defense: 3.48, speed: 3.00 },
+  { id: 'air', from: -3000, to: 3000, name: '空军', money: 2.80, manpower: 1.20, attack: 2.30, defense: 1.50, speed: 3.50, air: true }
 ];
 
 const UNIT_WEIGHTS = {
   navy: 0.90, tribal: 0.75, archer: 0.88, horse: 1.12, 'heavy-inf': 1.05, spear: 0.92,
   crossbow: 1.18, knight: 1.48, musketeer: 1.30, cannon: 1.65, hussar: 1.35,
-  'line-inf': 1.25, dragoon: 1.38, 'field-gun': 1.75, infantry: 1.35, armor: 1.95, spg: 2.10
+  'line-inf': 1.25, dragoon: 1.38, 'field-gun': 1.75, infantry: 1.35, armor: 1.95, spg: 2.10,
+  expert: 2.15, tank: 4.05, air: 2.40
 };
 
 const UNIT_DESCRIPTIONS = {
@@ -119,8 +162,11 @@ const UNIT_DESCRIPTIONS = {
   dragoon: '龙骑兵，机动步兵，速度与火力兼顾。',
   'field-gun': '野战炮兵，远程火力强，防御和速度较低。',
   infantry: '现代步兵，防御和持续作战能力好。',
-  armor: '装甲部队，攻防和突击能力最强，造价最高。',
-  spg: '自行火炮，远程火力极强，机动性一般。'
+  armor: '主战坦克，攻防和突击能力最强，造价最高。',
+  spg: '自行火炮，远程火力极强，机动性一般。',
+  expert: '专家：特种作战精英，攻击、防御与机动全面强于普通步兵，某些方面有独门本领。',
+  tank: '装甲部队：移动力、防御力、攻击力都是现代步兵的 3 倍，造价也最贵。',
+  air: '空军：可以从己方城市起飞，轰炸地面部队、与其他空军空战。可飞越山海，速度快。'
 };
 
 function unitsForYear(year) {
@@ -298,6 +344,9 @@ const state = {
   renameArmyId: null,
   unitDetailOpen: false,
   alliances: new Set(),
+  wars: new Set(),
+  warMode: false,
+  warSettlements: {},
   buildUnitId: null,
   unitPickerSig: '',
   armyListSig: '',
@@ -372,6 +421,33 @@ function capitalFor(subject) {
   return c ? [c.lon, c.lat] : null;
 }
 
+// 每个国家默认有一个首都（城市）；建设模式下点击别国首都即可接管该国
+function rebuildCapitals() {
+  if (!state.layer || !state.map) return;
+  state.cities = (state.cities || []).filter((c) => !c.capital);
+  const used = new Set(state.cities.map((c) => c.id));
+  for (const g of (state.layer.groups || [])) {
+    if (!g || !g.subject || g.subject === 'Antarctica' || g.subject === 'Greenland') continue;
+    let p = capitalFor(g.subject);
+    if (!p) p = g.largest && g.largest.center ? g.largest.center : [g.cx, g.cy];
+    if (!Array.isArray(p) || !Number.isFinite(Number(p[0]))) continue;
+    let lon = Number(p[0]), lat = Number(p[1]);
+    if (!isLandAt(lon, lat)) { const land = nearestLandPoint(lon, lat); if (land) { lon = land[0]; lat = land[1]; } }
+    const id = 'capital-' + g.subject;
+    if (used.has(id)) continue;
+    used.add(id);
+    state.cities.push({
+      id: id, owner: g.subject,
+      name: (g.name || eraPolityName(g.subject, state.currentYear)) + '都城',
+      lon: lon, lat: lat, level: 1, color: g.color || eraColor(g.subject, state.snapshotYear || state.currentYear),
+      capital: true
+    });
+  }
+  state.map.setCustomCities(state.cities);
+  state.map.needsDraw = true;
+  renderConstructionPanel();
+}
+
 /* -------------------------------------------------- boot */
 function applyMusicUI() {
   if (!ui['music-btn']) return;
@@ -424,6 +500,7 @@ function boot() {
   cacheUI();
   bindMusic();
   bindResourceUI();
+  bindConstructionUI();
   bindMyArmies();
   bindDiplomacy();
   bindPanelHiding();
@@ -464,7 +541,7 @@ function cacheUI() {
     'loader', 'loader-bar', 'loader-status', 'app', 'world-map', 'settings-btn', 'help-btn',
     'connection-label', 'live-dot', 'era-kicker', 'era-title', 'era-years', 'era-en', 'era-sub',
     'saves-btn', 'music-btn', 'hud-top-btn', 'map-overlay', 'set-music', 'set-music-volume', 'out-music-volume',
-    'recorder-toggle', 'rec-dot', 'rec-toggle-label', 'recorder-panel', 'recorder-close', 'recorder-name', 'recorder-start', 'recorder-stop', 'recorder-status', 'recorder-list', 'replay-bar', 'replay-play', 'replay-seek', 'replay-time', 'replay-speed', 'replay-exit', 'resource-dock', 'res-money', 'res-manpower', 'res-ports', 'build-army-btn', 'build-port-btn', 'infra-btn', 'infra-panel', 'infra-close', 'infra-summary', 'infra-ports', 'route-from', 'route-to', 'route-build', 'infra-routes', 'infra-city-build', 'infra-city-hint', 'card-battle', 'card-3d', 'card-play-stage', 'card-play-card', 'card-enemy-hand', 'card-title', 'card-close', 'card-terrain', 'card-player-name', 'card-player-stats', 'card-enemy-name', 'card-enemy-stats', 'card-log', 'card-hand', 'card-energy', 'card-turn', 'card-end', 'tech-tree-btn', 'resource-hide', 'resource-reveal', 'hint-hide', 'hint-reveal', 'my-armies-count', 'my-armies-list', 'army-rename', 'army-rename-input', 'army-rename-save', 'army-rename-cancel', 'build-unit', 'build-unit-cost', 'unit-detail-toggle', 'unit-detail-arrow', 'unit-detail', 'diplomacy-btn', 'diplomacy-panel', 'diplomacy-close', 'diplomacy-summary', 'diplomacy-allies', 'diplomacy-list',
+    'recorder-toggle', 'rec-dot', 'rec-toggle-label', 'recorder-panel', 'recorder-close', 'recorder-name', 'recorder-start', 'recorder-stop', 'recorder-status', 'recorder-list', 'replay-bar', 'replay-play', 'replay-seek', 'replay-time', 'replay-speed', 'replay-exit', 'resource-dock', 'res-money', 'res-manpower', 'res-ports', 'build-army-btn', 'build-port-btn', 'infra-btn', 'infra-panel', 'infra-close', 'infra-summary', 'infra-ports', 'route-from', 'route-to', 'route-build', 'infra-routes', 'construction-panel', 'construction-count', 'construction-state', 'construction-site', 'construction-cost', 'construction-name', 'construction-build-city', 'construction-hint', 'construction-city-count', 'construction-cities', 'card-battle', 'card-3d', 'card-play-stage', 'card-play-card', 'card-enemy-hand', 'card-title', 'card-close', 'card-terrain', 'card-player-name', 'card-player-stats', 'card-enemy-name', 'card-enemy-stats', 'card-log', 'card-hand', 'card-energy', 'card-turn', 'card-end', 'card-dice', 'card-dice-result', 'tech-tree-btn', 'resource-hide', 'resource-reveal', 'hint-hide', 'hint-reveal', 'my-armies-count', 'my-armies-list', 'army-rename', 'army-rename-input', 'army-rename-save', 'army-rename-cancel', 'build-unit', 'build-unit-cost', 'unit-detail-toggle', 'unit-detail-arrow', 'unit-detail', 'diplomacy-btn', 'diplomacy-panel', 'diplomacy-close', 'diplomacy-summary', 'diplomacy-allies', 'diplomacy-list',
     'tech-tree-panel', 'tech-tree-close', 'tech-summary', 'tech-nodes', 'save-name', 'save-new', 'save-empty', 'save-list', 'save-count',
     'chronicle', 'chronicle-hide', 'chronicle-reveal', 'army-hide', 'army-reveal',
     'hide-hud', 'hud-restore', 'enter-immersive',
@@ -474,6 +551,7 @@ function cacheUI() {
     'army-title', 'army-badge', 'army-troops', 'army-morale', 'army-status', 'army-morale-bar', 'army-supply', 'army-supply-text', 'army-tech', 'army-tech-name', 'army-tech-points', 'army-tech-research',
     'army-order', 'army-lock', 'army-focus', 'army-stop', 'army-claim', 'army-ambush', 'army-explore', 'army-fort', 'army-fort-remove', 'army-card', 'army-colony', 'army-develop', 'army-takeover', 'army-recruit', 'army-cancel', 'hint-panel',
     'command-toggle', 'command-dock', 'command-exit', 'command-cards', 'command-filters', 'command-orders', 'command-selected', 'command-cancel-order',
+    'mode-switch', 'res-politics', 'war-target', 'war-declare-btn', 'war-spoils',
     'online-chip', 'online-text', 'online-sub', 'coords', 'coord-text', 'zoom-text',
     'zoom-in', 'zoom-out', 'reset-view', 'mode-banner', 'mode-text', 'mode-exit',
     'battle-result', 'battle-result-title', 'battle-result-text', 'battle-result-close',
@@ -596,6 +674,11 @@ function setupMap() {
   ui['world-map'].addEventListener('click', () => {
     if (state.selectedArmy && !canCommand(state.selectedArmy)) toast('你只能调动自己国家的军团', 'war');
   });
+  state.map.setArmyVisibility(!!state.warMode);
+  state.map.capitalClickable = !state.warMode;
+  document.body.classList.toggle('build-mode', !state.warMode);
+  document.body.classList.toggle('war-mode', !!state.warMode);
+  updateModeSwitchUI();
 }
 
 function loadLandMask() {
@@ -774,6 +857,7 @@ function handleSnapshot(snapshotYear, snapshot, layer) {
     const eraTitle = ui['era-title'] ? ui['era-title'].textContent : '';
     if (eraTitle) worldBroadcast('时代更迭 · 世界进入「' + eraTitle + '」', 'era');
   }
+  rebuildCapitals();
   if (state.room) renderRoom();
   updateNetworkChrome();
 }
@@ -856,6 +940,7 @@ function buildArmies(layer, snapshotYear) {
         speed: unit.speed,
         weight: unit.weight,
         naval: !!unit.naval,
+        air: !!unit.air,
         morale: 94 + (seed % 7),
         status: '驻守',
         march: null,
@@ -934,6 +1019,7 @@ function setPlayerFaction(faction) {
   const previous = state.playerFaction;
   state.playerFaction = faction;
   syncMyFactionRing();
+  updateResourceUI();
   renderArmyPanel();
   renderPowerList();
   const name = cnName(faction);
@@ -1332,7 +1418,7 @@ function handleMapOrder(ll, army) {
       if (!ownPort && attackReach > COMBAT_RANGE_KM) { toast('目标离海岸太远，超出海军攻击范围。', 'war', 3000); return; }
       target = sea;
     }
-  } else if (!isLandAt(ll[0], ll[1])) {
+  } else if (!army.air && !isLandAt(ll[0], ll[1])) {
     toast('陆军不能停留在海中，请选择陆地目标。', 'war', 2800);
     return;
   }
@@ -1375,6 +1461,34 @@ function handleMapClick(ll) {
 
 function handleCityClick(city, name) {
   if (state.commandTargeting) { completeCommandOrder([city.lon, city.lat]); return; }
+
+  if (city && city.capital) {
+    const mine = activeFaction();
+    const owner = city.owner;
+    if (owner && (!mine || owner !== mine)) {
+      // 建设模式下点击别国首都 → 接管该国
+      if (state.warMode) { toast('战时状态不能接管国家：先在外交里停战回建设模式，再点别国首都。', 'war', 3200); return; }
+      if (state.room) { toast('联机房间中的国家由认领决定。', 'war', 2600); return; }
+      const targetName = eraPolityName(owner, state.currentYear);
+      if (typeof window.confirm === 'function' && !window.confirm('确定接管 ' + targetName + ' 吗？当前国家会交给 AI。')) return;
+      if (setPlayerFaction(owner)) {
+        toast('已接管 ' + targetName + '：现在你是 ' + targetName + ' 的统帅。', 'good', 3200);
+        renderDiplomacy();
+      }
+      return;
+    }
+    if (city.name) toast(city.name + (city.owner === mine ? ' · 我国的都城' : ''), '', 2200);
+    state.map.flyTo(city.lon, city.lat, Math.max(2.15, state.map.zoom), 780);
+    return;
+  }
+
+  if (city && !Array.isArray(city.names)) {
+    toast((city.name || '营建城市') + ' · ' + (city.owner ? eraPolityName(city.owner, state.currentYear) + ' · ' : '') + '营建城市 · +8 金 / +40 人力每秒', '', 2800);
+    state.map.flyTo(city.lon, city.lat, Math.max(2.15, state.map.zoom), 780);
+    state.map.addEffect({ kind: 'ping', lon: city.lon, lat: city.lat, color: city.color || '#d9b26b', dur: 2000 });
+    return;
+  }
+
   if (state.selectedArmy) return;
   const label = name || city.names[city.names.length - 1][2];
   toast(label + ' · ' + formatYear(city.from, true) + ' — ' + (city.to >= MAX_YEAR ? '今' : formatYear(city.to, true)), '', 3200);
@@ -1400,9 +1514,11 @@ function selectArmy(army) {
   state.map.commandAllowed = army ? canCommand(army) : true;
   state.map.needsDraw = true;
   renderMyArmies(true);
+  renderConstructionPanel();
   if (army) {
     ui['hint-panel'].classList.add('hidden');
     renderArmyPanel();
+    revealSidebarPanel(ui['army-panel']);
     const cmd = canCommand(army);
     ui['mode-banner'].classList.toggle('hidden', !cmd);
     if (cmd) ui['mode-text'].textContent = '点击地图或敌军军队图标行军 · 点自己的军队图标取消';
@@ -1429,6 +1545,34 @@ function clearSelectionUI() {
   ui['hint-panel'].classList.remove('hidden');
   ui['mode-banner'].classList.add('hidden');
   applyPanelState();
+  renderConstructionPanel();
+  scrollSidebarToTop();
+}
+
+function sidebarScroller() {
+  return document.querySelector('.right-stack');
+}
+
+function revealSidebarPanel(panel) {
+  if (!panel) return;
+  if (panel.classList.contains('hidden') || panel.classList.contains('panel-collapsed')) return;
+  requestAnimationFrame(() => {
+    const stack = sidebarScroller();
+    if (!stack) return;
+    const sr = stack.getBoundingClientRect();
+    const pr = panel.getBoundingClientRect();
+    let delta = 0;
+    if (pr.bottom > sr.bottom - 4) delta = pr.bottom - sr.bottom + 10;
+    else if (pr.top < sr.top + 4) delta = pr.top - sr.top - 8;
+    if (!delta) return;
+    stack.scrollTo({ top: Math.max(0, stack.scrollTop + delta), behavior: state.settings.animations ? 'smooth' : 'auto' });
+  });
+}
+
+function scrollSidebarToTop() {
+  const stack = sidebarScroller();
+  if (!stack || stack.scrollTop <= 0) return;
+  stack.scrollTo({ top: 0, behavior: state.settings.animations ? 'smooth' : 'auto' });
 }
 
 function setDeployMode(value, kind) {
@@ -1508,6 +1652,10 @@ function handleDeploy(ll) {
       else { toast('海军只能部署在己方港口附近的海面。', 'war', 2800); setDeployMode(false); return; }
     }
     if (!portNear(faction, deployAt[0], deployAt[1])) { toast('海军必须在己方港口 ' + PORT_RANGE_KM + ' km 内部署。', 'war', 3000); setDeployMode(false); return; }
+  } else if (buildUnit.air) {
+    const ownCity = state.cities.find((c) => c.owner === faction && getDistanceKm(ll, [c.lon, c.lat]) <= 450);
+    if (!ownCity) { toast('空军只能从己方城市起飞：请点击己方城市 450 km 内的位置。', 'war', 3200); setDeployMode(false); return; }
+    deployAt = ll;
   } else if (!isLandAt(ll[0], ll[1])) {
     toast('陆军不能停留在海中，请选择陆地。', 'war', 2800);
     setDeployMode(false);
@@ -1544,6 +1692,7 @@ function handleDeploy(ll) {
     speed: buildUnit.speed,
     weight: buildUnit.weight,
     naval: !!buildUnit.naval,
+    air: !!buildUnit.air,
     morale: INITIAL_MORALE,
     status: '驻守',
     march: null,
@@ -1927,6 +2076,11 @@ function handleClaimLine(points) {
     toast('这里是盟国 ' + cnName(fromFaction) + ' 的领土，先解盟才能占。', 'war', 3400);
     return;
   }
+  if (fromFaction && fromFaction !== faction && !areAtWar(faction, fromFaction)) {
+    punishUndeclaredAttack(faction, fromFaction, at);
+    toast('未宣战不能占领 ' + cnName(fromFaction) + ' 的领土：先在「外交」里宣战。', 'war', 3400);
+    return;
+  }
 
   eco.money -= CLAIM_COST_MONEY;
   eco.manpower -= CLAIM_COST_MANPOWER;
@@ -2185,6 +2339,17 @@ function fortCombatMultiplier(army) {
   return 1 + (Number(fort.level) || 1) * 0.16;
 }
 
+// 军队在己方城市中防御力提升（在城中驻守时 +40%）
+function cityDefenseMultiplier(army) {
+  if (!army || army.march) return 1;
+  for (const city of state.cities) {
+    if (!city || city.owner !== army.faction) continue;
+    const d = getDistanceKm([army.lon, army.lat], [city.lon, city.lat]);
+    if (d <= 140) return 1.4;
+  }
+  return 1;
+}
+
 function buildFort(army) {
   if (!army || !canCommand(army)) return;
   if (army.naval || !isLandAt(army.lon, army.lat)) { toast('防御工事只能建在陆地上。', 'war', 2400); return; }
@@ -2232,30 +2397,81 @@ function removeFort(army) {
   state.map.needsDraw = true;
 }
 
-function buildCity(army) {
-  if (!army || !canCommand(army)) return;
-  if (army.naval || !isLandAt(army.lon, army.lat)) { toast('城市只能建在陆地上。', 'war', 2400); return; }
-  if (army.march) { toast('行军中不能建城。', 'war', 2400); return; }
-  if (!pointInOwnControl(army.faction, army.lon, army.lat)) { toast('只能在己方控制区建城。', 'war', 2800); return; }
+function cityBuildStatus(army) {
+  const faction = activeFaction();
+  if (!faction) {
+    return { ok: false, badge: '尚未执掌', tone: 'warn', site: '尚未执掌任何国家', hint: '请先选择或接管一个国家。' };
+  }
+  if (state.warMode) {
+    return { ok: false, badge: '战时停建', tone: 'warn', site: '当前为战时状态', hint: '切换回「建设」模式后再营建城市。' };
+  }
+  if (!army) {
+    return { ok: false, badge: '待选军团', tone: '', site: '先选中一支己方陆军，在控制区内选址', hint: '在「我的军队」点「控制」即可选择军团。' };
+  }
+  if (army.faction !== faction || !canCommand(army)) {
+    return { ok: false, badge: '不可建城', tone: 'warn', site: '当前选中的军团不归你指挥', hint: '请选择己方军团后再营建城市。' };
+  }
+  if (army.naval) {
+    return { ok: false, badge: '不可建城', tone: 'warn', site: '海军不能营建城市', hint: '请改选一支己方陆军。' };
+  }
+  if (!isLandAt(army.lon, army.lat)) {
+    return { ok: false, badge: '不可建城', tone: 'warn', site: '当前军团不在陆地上', hint: '城市只能营建在陆地上。' };
+  }
+  if (army.march) {
+    return { ok: false, badge: '不可建城', tone: 'warn', site: '当前军团正在行军', hint: '请先停止行军，再在所在地营建城市。' };
+  }
+  if (!pointInOwnControl(army.faction, army.lon, army.lat)) {
+    return { ok: false, badge: '不可建城', tone: 'warn', site: '当前军团不在己方控制区内', hint: '请将陆军调回己方控制区后再建城。' };
+  }
   const eco = ensureEconomy(army.faction);
-  if (!eco || eco.money < CITY_COST.money || eco.manpower < CITY_COST.manpower) {
-    toast('建城需要 ' + nf.format(CITY_COST.money) + ' 金和 ' + nf.format(CITY_COST.manpower) + ' 人力。', 'war', 3000);
-    return;
+  const moneyShort = Math.max(0, Math.ceil(CITY_COST.money - (Number(eco && eco.money) || 0)));
+  const manpowerShort = Math.max(0, Math.ceil(CITY_COST.manpower - (Number(eco && eco.manpower) || 0)));
+  if (moneyShort > 0 || manpowerShort > 0) {
+    const parts = [];
+    if (moneyShort > 0) parts.push(nf.format(moneyShort) + ' 金');
+    if (manpowerShort > 0) parts.push(nf.format(manpowerShort) + ' 人力');
+    return { ok: false, badge: '资源不足', tone: 'warn', site: '将建于「' + army.shortTitle + '」所在位置', hint: '还差 ' + parts.join(' · ') + '。' };
+  }
+  return { ok: true, badge: '可建城', tone: 'ready', site: '将建于「' + army.shortTitle + '」所在位置', hint: '建成后将立即标绘在地图上。' };
+}
+
+function buildCity(army, requestedName) {
+  const status = cityBuildStatus(army);
+  if (!status.ok) {
+    toast(status.hint || status.site, status.tone === 'warn' ? 'war' : '', 3000);
+    return null;
+  }
+  const eco = ensureEconomy(army.faction);
+  if (!eco) return null;
+  const builtCount = state.cities.filter((c) => c.owner === army.faction && !c.capital).length + 1;
+  let cityName = eraPolityName(army.faction, state.currentYear) + '新城' + (builtCount > 1 ? builtCount : '');
+  if (typeof requestedName === 'string') {
+    const typed = requestedName.trim().slice(0, 24);
+    if (typed) cityName = typed;
+  } else {
+    try {
+      const input = window.prompt('给新城起个名字（留空则用默认名）：', cityName);
+      if (input && input.trim()) cityName = input.trim().slice(0, 24);
+    } catch (e) {}
   }
   eco.money -= CITY_COST.money;
   eco.manpower -= CITY_COST.manpower;
-  const count = state.cities.filter((c) => c.owner === army.faction).length + 1;
   const city = {
     id: 'city-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 999),
-    owner: army.faction, name: eraPolityName(army.faction, state.currentYear) + '新城' + (count > 1 ? count : ''),
+    owner: army.faction, name: cityName,
     lon: army.lon, lat: army.lat, level: 1, color: army.color
   };
   state.cities.push(city);
   state.map.setCustomCities(state.cities);
+  state.map.flyTo(city.lon, city.lat, Math.max(2.15, state.map.zoom), 820);
+  state.map.addEffect({ kind: 'ping', lon: city.lon, lat: city.lat, color: city.color || '#f0d192', dur: 2400 });
+  state.map.needsDraw = true;
+  if (ui['construction-name']) ui['construction-name'].value = '';
   addEvent(army.shortTitle + ' 在 ' + coordText(army.lon, army.lat) + ' 建立 ' + city.name);
-  toast(city.name + ' 已建立。', 'good', 3000);
+  toast(city.name + ' 已建成，并标绘在地图上。', 'good', 3200);
   updateResourceUI();
   if (!ui['infra-panel'].classList.contains('hidden')) renderInfra();
+  return city;
 }
 
 function renderInfra() {
@@ -2267,10 +2483,6 @@ function renderInfra() {
   const shipCount = ownPorts.reduce((n, p) => n + (Number(p.cargo) || 0) + (Number(p.passenger) || 0), 0);
   ui['infra-summary'].textContent = eraPolityName(faction, state.currentYear) + ' · 港口 ' + ownPorts.length + ' · 航线 ' + ownRoutes.length + ' · 船舶 ' + shipCount;
   ui['infra-ports'].innerHTML = ownPorts.map((p) => '<div class="infra-item"><div class="infra-item-head"><b>' + esc(p.name || '港口') + '</b><small>货船 ' + (p.cargo || 0) + ' · 客船 ' + (p.passenger || 0) + '</small></div><div class="infra-item-actions"><button data-infra-act="cargo" data-port-id="' + esc(p.id) + '">造货船 ' + nf.format(CARGO_COST.money) + '</button><button data-infra-act="passenger" data-port-id="' + esc(p.id) + '">造客船 ' + nf.format(PASSENGER_COST.money) + '</button><button class="danger" data-infra-act="port-delete" data-port-id="' + esc(p.id) + '">拆除港口</button></div></div>').join('') || '<div class="infra-empty">还没有港口</div>';
-  const selected = state.selectedArmy;
-  const canCity = !!(selected && canCommand(selected) && !selected.naval && !selected.march && isLandAt(selected.lon, selected.lat) && pointInOwnControl(selected.faction, selected.lon, selected.lat));
-  ui['infra-city-build'].disabled = !canCity;
-  ui['infra-city-hint'].textContent = canCity ? ('将建在 ' + selected.shortTitle + ' 当前所在位置 · ' + nf.format(CITY_COST.money) + ' 金 / ' + nf.format(CITY_COST.manpower) + ' 人力') : (selected ? '当前军团不在可建城的己方陆地' : '先选中一支己方陆军');
   ui['infra-routes'].innerHTML = ownRoutes.map((r) => {
     const port = state.ports.find((p) => p.id === r.fromPortId);
     return '<div class="infra-item"><div class="infra-item-head"><b>' + esc(port ? port.name : '已拆除港口') + ' → ' + esc(eraPolityName(r.toFaction, state.currentYear)) + '</b><small>贸易航线</small></div><div class="infra-item-actions"><button class="danger" data-infra-act="route-delete" data-route-id="' + esc(r.id) + '">取消航线</button></div></div>';
@@ -2283,6 +2495,82 @@ function renderInfra() {
     const prev = to.value;
     to.innerHTML = groups.map((g) => '<option value="' + esc(g.subject) + '">' + esc(eraPolityName(g.subject, state.currentYear)) + '</option>').join('');
     if (prev && groups.some((g) => g.subject === prev)) to.value = prev;
+  }
+}
+
+let constructionCitiesSig = '';
+
+function renderConstructionPanel() {
+  if (!ui['construction-panel']) return;
+  const faction = activeFaction();
+  const cities = (Array.isArray(state.cities) ? state.cities : [])
+    .filter((c) => c && c.owner === faction)
+    .slice()
+    .sort((a, b) => Number(!!b.capital) - Number(!!a.capital));
+  if (ui['construction-count']) ui['construction-count'].textContent = cities.length + ' 座城市';
+  if (ui['construction-city-count']) ui['construction-city-count'].textContent = String(cities.length);
+  const status = cityBuildStatus(state.selectedArmy);
+  if (ui['construction-state']) {
+    ui['construction-state'].textContent = status.badge;
+    ui['construction-state'].className = 'construction-state' + (status.tone ? ' is-' + status.tone : '');
+  }
+  if (ui['construction-site']) ui['construction-site'].textContent = status.site;
+  if (ui['construction-hint']) {
+    ui['construction-hint'].textContent = status.hint;
+    ui['construction-hint'].className = 'construction-hint' + (status.tone ? ' is-' + status.tone : '');
+    ui['construction-hint'].title = status.hint;
+  }
+  if (ui['construction-cost']) ui['construction-cost'].classList.toggle('is-short', status.badge === '资源不足');
+  if (ui['construction-build-city']) {
+    ui['construction-build-city'].disabled = !status.ok;
+    ui['construction-build-city'].title = status.ok ? '在所选军团位置营建城市' : status.hint;
+  }
+  if (ui['construction-name']) ui['construction-name'].disabled = !faction || !!state.warMode;
+  const list = ui['construction-cities'];
+  if (!list) return;
+  const signature = String(faction || '') + '|' + cities.map((c) => [c.id, c.name, c.capital ? '1' : '0', c.color || ''].join(':')).join('|');
+  if (signature === constructionCitiesSig) return;
+  constructionCitiesSig = signature;
+  list.innerHTML = cities.map((c) => {
+    const name = c.name || '新城';
+    return '<button type="button" class="construction-city' + (c.capital ? ' is-capital' : '') + '" data-construction-city="' + esc(c.id) + '" title="在地图上定位 ' + esc(name) + '" style="--city-color:' + esc(c.color || '#d9b26b') + '">' +
+      '<span class="construction-city-dot"></span>' +
+      '<span class="construction-city-name">' + esc(name) + '</span>' +
+      '<span class="construction-city-kind">' + (c.capital ? '都城' : '新城') + '</span>' +
+      '</button>';
+  }).join('') || '<div class="construction-empty">尚未营建城市</div>';
+}
+
+function locateConstructionCity(city) {
+  if (!city || !state.map) return;
+  if (state.selectedArmy) clearSelection(true);
+  state.map.flyTo(city.lon, city.lat, Math.max(2.15, state.map.zoom), 820);
+  state.map.addEffect({ kind: 'ping', lon: city.lon, lat: city.lat, color: city.color || '#d9b26b', dur: 2200 });
+  toast((city.name || '城市') + (city.capital ? ' · 都城' : ' · 营建城市'), '', 1800);
+}
+
+function bindConstructionUI() {
+  const button = ui['construction-build-city'];
+  const input = ui['construction-name'];
+  if (button) {
+    button.addEventListener('click', () => {
+      buildCity(state.selectedArmy, input ? input.value : '');
+    });
+  }
+  if (input) {
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      buildCity(state.selectedArmy, input.value);
+    });
+  }
+  if (ui['construction-cities']) {
+    ui['construction-cities'].addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-construction-city]');
+      if (!btn) return;
+      const city = state.cities.find((c) => c.id === btn.dataset.constructionCity);
+      if (city) locateConstructionCity(city);
+    });
   }
 }
 
@@ -2362,7 +2650,6 @@ function bindInfra() {
   if (ui['infra-ports']) ui['infra-ports'].addEventListener('click', handlePorts);
   if (ui['infra-routes']) ui['infra-routes'].addEventListener('click', handlePorts);
   if (ui['route-build']) ui['route-build'].addEventListener('click', buildTradeRoute);
-  if (ui['infra-city-build']) ui['infra-city-build'].addEventListener('click', () => { if (state.selectedArmy) buildCity(state.selectedArmy); });
 }
 
 const CARD_ART = {
@@ -2579,8 +2866,9 @@ function cardBattleEnemy(army) {
 
 function cardDeck() {
   const deck = [];
+  const library = cardLibraryForYear(state.currentYear);
   for (let i = 0; i < 2; i++) {
-    for (const card of CARD_LIBRARY) deck.push({ ...card, uid: card.id + '-' + i + '-' + Math.random().toString(36).slice(2, 6) });
+    for (const card of library) deck.push({ ...card, uid: card.id + '-' + i + '-' + Math.random().toString(36).slice(2, 6) });
   }
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -2638,13 +2926,18 @@ function renderCardBattle() {
   ui['card-enemy-name'].textContent = enemyArmy.shortTitle;
   ui['card-player-stats'].textContent = num(Math.max(0, Math.round(b.player.troops))) + ' 人 · 士气 ' + Math.round(b.player.morale);
   ui['card-enemy-stats'].textContent = num(Math.max(0, Math.round(b.enemy.troops))) + ' 人 · 士气 ' + Math.round(b.enemy.morale);
-  ui['card-energy'].textContent = '指挥点 ' + b.energy + ' / ' + b.maxEnergy;
+  ui['card-energy'].textContent = (b.phase === 'player' && b.needRoll) ? '指挥点 — · 先掷骰子' : ('指挥点 ' + b.energy + ' / 6');
+  if (ui['card-dice']) {
+    ui['card-dice'].disabled = b.phase !== 'player' || b.animating || !b.needRoll;
+    ui['card-dice'].classList.toggle('ready', b.phase === 'player' && !b.animating && !!b.needRoll);
+  }
+  if (ui['card-dice-result']) ui['card-dice-result'].textContent = b.diceRoll ? ('🎲 ' + b.diceRoll) : '🎲 —';
   ui['card-turn'].textContent = '回合 ' + b.turn + (b.phase === 'enemy' ? ' · 敌方行动' : '');
   ui['card-enemy-hand'].innerHTML = b.enemy.hand.map(() => '<span class="card-back-mini"></span>').join('');
   ui['card-terrain'].innerHTML = cardTerrainRows(b).map(([k, v]) => '<div class="card-terrain-row"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>').join('');
   ui['card-log'].innerHTML = b.log.slice(0, 6).map((x) => '<div>' + esc(x) + '</div>').join('');
   ui['card-hand'].innerHTML = b.player.hand.map((card, i) => {
-    const disabled = b.phase !== 'player' || b.animating || card.cost > b.energy;
+    const disabled = b.phase !== 'player' || b.animating || b.needRoll || card.cost > b.energy;
     const stats = [];
     if (card.damage) stats.push('伤害 ' + num(card.damage));
     if (card.shield) stats.push('护盾 ' + num(card.shield));
@@ -2656,7 +2949,7 @@ function renderCardBattle() {
       '<p>' + esc(card.desc) + '</p>' +
       '<em>' + stats.join(' · ') + '</em></button>';
   }).join('');
-  ui['card-end'].disabled = b.phase !== 'player' || b.animating;
+  ui['card-end'].disabled = b.phase !== 'player' || b.animating || !!b.needRoll;
 }
 
 function applyCardBattleCard(side, target, card, isPlayer) {
@@ -2723,7 +3016,7 @@ function startCardBattle(army) {
   state.cardBattle = {
     active: true, playerArmyId: army.id, enemyArmyId: enemy.id,
     origin: [army.lon, army.lat], enemyLon: enemy.lon, enemyLat: enemy.lat,
-    savedPlaying: state.playing, phase: 'player', turn: 1, energy: 3, maxEnergy: 3, animating: false,
+    savedPlaying: state.playing, phase: 'player', turn: 1, energy: 0, maxEnergy: 6, needRoll: true, diceRoll: 0, animating: false,
     player: { troops: army.troops, maxTroops: army.maxTroops || army.troops, morale: army.morale, shield: 0, supply: armyInSupplyArea(army), deck: cardDeck(), hand: [], discard: [] },
     enemy: { troops: enemy.troops, maxTroops: enemy.maxTroops || enemy.troops, morale: enemy.morale, shield: 0, supply: armyInSupplyArea(enemy), deck: cardDeck(), hand: [], discard: [] },
     log: ['遭遇战开始：' + army.shortTitle + ' 对阵 ' + enemy.shortTitle]
@@ -2788,17 +3081,30 @@ function playCardBattleCard(index) {
   });
 }
 
+function rollCardDice() {
+  const b = state.cardBattle;
+  if (!b || b.phase !== 'player' || b.animating || !b.needRoll) return;
+  const roll = 1 + Math.floor(Math.random() * 6);
+  b.diceRoll = roll;
+  b.needRoll = false;
+  b.energy = roll;
+  cardBattleLog('🎲 掷骰得到 ' + roll + ' 点 → 本回合指挥点 ' + roll);
+  renderCardBattle();
+}
+
 function startCardPlayerTurn() {
   const b = state.cardBattle;
   if (!b) return;
   b.turn++;
   if (b.turn > 8) { finishCardBattle('disengage'); return; }
   b.phase = 'player';
-  b.maxEnergy = Math.min(7, 3 + Math.floor(b.turn / 2));
-  b.energy = b.maxEnergy;
+  b.maxEnergy = 6;
+  b.energy = 0;
+  b.needRoll = true;
+  b.diceRoll = 0;
   b.player.shield = 0;
   drawCard(b.player, 1);
-  cardBattleLog('第 ' + b.turn + ' 回合 · 我方行动');
+  cardBattleLog('第 ' + b.turn + ' 回合 · 我方行动 · 掷骰子决定指挥点');
   renderCardBattle();
 }
 
@@ -2807,9 +3113,13 @@ function runEnemyCardTurn() {
   if (!b) return;
   b.phase = 'enemy';
   b.enemy.shield = 0;
-  b.maxEnergy = Math.min(7, 3 + Math.floor(b.turn / 2));
-  b.energy = b.maxEnergy;
+  b.maxEnergy = 6;
+  const enemyRoll = 1 + Math.floor(Math.random() * 6);
+  b.energy = enemyRoll;
+  b.needRoll = false;
+  b.diceRoll = enemyRoll;
   drawCard(b.enemy, 1);
+  cardBattleLog('敌方掷骰得到 ' + enemyRoll + ' 点 → 本回合指挥点 ' + enemyRoll);
   renderCardBattle();
   const playNext = () => {
     if (!state.cardBattle || b.enemy.troops <= 0 || b.player.troops <= 0) {
@@ -2837,6 +3147,7 @@ function runEnemyCardTurn() {
 }
 
 function bindCardBattle() {
+  if (ui['card-dice']) ui['card-dice'].addEventListener('click', rollCardDice);
   if (ui['card-close']) ui['card-close'].addEventListener('click', () => finishCardBattle('disengage'));
   if (ui['card-end']) ui['card-end'].addEventListener('click', () => {
     const b = state.cardBattle;
@@ -2980,7 +3291,16 @@ function handleHover(hit) {
     const a = hit.army;
     html = '<b>' + esc(a.title) + '</b><span>' + esc(a.factionCn) + ' · 兵力 ' + num(a.troops) + ' · ' + (canCommand(a) ? '可调动' : (state.room ? '他国节制' : 'AI 控制')) + '</span>';
   } else if (hit.kind === 'city') {
-    html = '<b>' + esc(hit.name) + '</b><span>' + esc(hit.city.names[hit.city.names.length - 1][3] || '') + ' · ' + formatYear(state.currentYear, true) + '</span>';
+    if (hit.city && Array.isArray(hit.city.names)) {
+      html = '<b>' + esc(hit.name) + '</b><span>' + esc(hit.city.names[hit.city.names.length - 1][3] || '') + ' · ' + formatYear(state.currentYear, true) + '</span>';
+    } else if (hit.city && hit.city.capital) {
+      const isMine = hit.city.owner === activeFaction();
+      html = '<b>' + esc(hit.name) + '</b><span>' + esc(eraPolityName(hit.city.owner, state.currentYear)) + ' 都城 · ' + (isMine ? '我国都城' : (state.warMode ? '交战中' : '点击可接管该国')) + '</span>';
+    } else {
+      const builtBy = hit.city && hit.city.owner ? eraPolityName(hit.city.owner, state.currentYear) + ' · ' : '';
+      const mine = !!(hit.city && hit.city.owner && hit.city.owner === activeFaction());
+      html = '<b>' + esc(hit.name || '营建城市') + '</b><span>' + esc(builtBy) + (mine ? '我方营建城市' : '营建城市') + ' · +8 金 / +40 人力每秒</span>';
+    }
   }
   ui['map-tooltip'].innerHTML = html;
   ui['map-tooltip'].classList.add('show');
@@ -3274,6 +3594,7 @@ function startMarch(army, to, remote, silent) {
   let from = [army.lon, army.lat];
   const unit = unitById(army.unit, state.currentYear);
   const naval = !!army.naval;
+  const air = !!(army.air || (unit && unit.air));
   if (naval) {
     if (isLandAt(to[0], to[1])) {
       const ownPort = state.ports.find((p) => p.owner === army.faction && getDistanceKm(to, [p.lon, p.lat]) <= 120);
@@ -3282,7 +3603,7 @@ function startMarch(army, to, remote, silent) {
       to = sea;
     }
     if (isLandAt(from[0], from[1])) { const sea = nearestSeaPoint(from[0], from[1]); if (sea) { from = sea; army.lon = sea[0]; army.lat = sea[1]; } }
-  } else if (!isLandAt(to[0], to[1])) {
+  } else if (!air && !isLandAt(to[0], to[1])) {
     const land = nearestLandPoint(to[0], to[1]);
     if (!land) { if (!remote && !silent) toast('目标附近没有可停留的陆地。', 'war', 2600); return false; }
     to = land;
@@ -3291,7 +3612,7 @@ function startMarch(army, to, remote, silent) {
   let distance = getDistanceKm(from, to);
   let route = routeSeaStats(from, to, distance);
   if (naval && route.landKm > 60) { if (!remote && !silent) toast('海军不能穿过陆地。', 'war', 2600); return false; }
-  if (!naval && route.seaKm > 200) {
+  if (!naval && !air && route.seaKm > 200) {
     const landRoute = findLandRoute(from, to);
     if (!landRoute) {
       if (!remote && !silent && !aiMove) toast('非海军军团无法跨越超过 200 km 的海路，附近也没有可绕行的陆路。可先建港、造海军，再用「派出探索队」登陆。', 'war', 4600);
@@ -3303,10 +3624,10 @@ function startMarch(army, to, remote, silent) {
     if (!remote && !silent && !aiMove) toast('前方海面超过 200 km，军团正在绕行陆路。', '', 3600);
   }
   const terrain = pathTerrainInfo(path || [from, to], distance);
-  const riverCrossings = findRiverCrossings(from, to, army);
+  const riverCrossings = air ? [] : findRiverCrossings(from, to, army);
   const enemyCrossings = riverCrossings.filter((c) => !c.own);
-  const speed = naval ? 1 : clamp(Number(army.speed) || 1, 0.65, 1.5);
-  const seaRate = naval ? 4.2 : 12.6;
+  const speed = naval ? 1 : (air ? clamp(Number(army.speed) || 1, 0.6, 4) : clamp(Number(army.speed) || 1, 0.65, 1.5));
+  const seaRate = (naval || air) ? 4.2 : 12.6;
   const baseDuration = ((3200 + route.landKm * 4.2 + route.seaKm * seaRate) * 2.4) / (speed * (4 / 3));
   const duration = clamp(baseDuration * terrain.factor * (enemyCrossings.length ? 2 : 1), 4200, 120000);
   army.march = {
@@ -3352,7 +3673,7 @@ function handleArmyArrive(army) {
   let at = [army.lon, army.lat];
   if (army.naval) {
     if (isLandAt(at[0], at[1])) { const sea = nearestSeaPoint(at[0], at[1]); if (sea) { army.lon = sea[0]; army.lat = sea[1]; at = sea; } }
-  } else if (!isLandAt(at[0], at[1])) {
+  } else if (!army.air && !isLandAt(at[0], at[1])) {
     const land = nearestLandPoint(at[0], at[1]);
     if (land) { army.lon = land[0]; army.lat = land[1]; at = land; }
   }
@@ -3368,8 +3689,13 @@ function handleArmyArrive(army) {
     .map((a) => ({ a, d: getDistanceKm(at, [a.lon, a.lat]) }))
     .filter((x) => x.d < COMBAT_RANGE_KM)
     .sort((a, b) => a.d - b.d);
-  if (enemies.length) {
-    beginCombatContact(army, enemies[0].a);
+  const warEnemies = enemies.filter((x) => areAtWar(army.faction, x.a.faction));
+  if (enemies.length && !warEnemies.length) {
+    // 未宣战就接敌：扣政治力量，并引来其他国家的小拨志愿军增援对方
+    punishUndeclaredAttack(army.faction, enemies[0].a.faction, at);
+  }
+  if (warEnemies.length) {
+    beginCombatContact(army, warEnemies[0].a);
     refreshArmyPanel();
   } else {
     const aiArrival = !isHumanFaction(army.faction);
@@ -3568,9 +3894,11 @@ function ensureEconomy(faction) {
   if (!faction || isRebelFaction(faction)) return null;
   if (!state.economy) state.economy = new Map();
   if (!state.economy.has(faction)) {
-    state.economy.set(faction, { money: INITIAL_MONEY, manpower: INITIAL_MANPOWER });
+    state.economy.set(faction, { money: INITIAL_MONEY, manpower: INITIAL_MANPOWER, politics: INITIAL_POLITICS });
   }
-  return state.economy.get(faction);
+  const eco = state.economy.get(faction);
+  if (!Number.isFinite(Number(eco.politics))) eco.politics = INITIAL_POLITICS;
+  return eco;
 }
 
 function updateResourceUI() {
@@ -3579,11 +3907,15 @@ function updateResourceUI() {
   const eco = ensureEconomy(faction);
   ui['res-money'].textContent = eco ? nf.format(Math.floor(eco.money)) : '—';
   ui['res-manpower'].textContent = eco ? nf.format(Math.floor(eco.manpower)) : '—';
+  if (ui['res-politics']) ui['res-politics'].textContent = eco ? nf.format(Math.floor(eco.politics || 0)) : '—';
   ui['build-army-btn'].disabled = !eco;
   ui['build-port-btn'].disabled = !eco;
   ui['tech-tree-btn'].disabled = !eco;
   ui['res-ports'].textContent = String(state.ports.filter((p) => p.owner === faction).length);
+  if (ui['mode-switch']) updateModeSwitchUI();
   renderMyArmies();
+  renderConstructionPanel();
+  if (state.initialized) checkWarSpoils();
 }
 
 let economyTimer = null;
@@ -3613,6 +3945,7 @@ function economyTick() {
     if (!eco) continue;
     eco.money += INCOME_MONEY * seconds;
     eco.manpower += INCOME_MANPOWER * seconds;
+    eco.politics = (Number(eco.politics) || 0) + INCOME_POLITICS * seconds;
     for (const city of state.cities) {
       if (!city || city.owner !== faction) continue;
       eco.money += 8 * seconds;
@@ -3689,6 +4022,10 @@ function techTick() {
 }
 
 const MAX_ALLIANCES = 3;
+const INITIAL_POLITICS = 120;
+const INCOME_POLITICS = 0.75;
+const WAR_DECLARE_COST = 200;
+const UNDECLARED_ATTACK_PENALTY = 15;
 
 function allianceKey(a, b) {
   return [String(a), String(b)].sort().join('||');
@@ -3704,6 +4041,296 @@ function allianceCount(faction) {
   let n = 0;
   for (const key of state.alliances) if (key.split('||').includes(faction)) n++;
   return n;
+}
+
+/* -------------------------------------------------- 1.1 政治力量 · 宣战 / 战时状态 / 建设模式 */
+function warKey(a, b) { return [String(a), String(b)].sort().join('||'); }
+
+function areAtWar(a, b) {
+  if (!a || !b || a === b) return false;
+  if (a === 'Rebels' || b === 'Rebels') return true;
+  if (areAllied(a, b)) return false;
+  return state.wars.has(warKey(a, b));
+}
+
+function warsOf(faction) {
+  const out = [];
+  for (const key of state.wars) {
+    const p = key.split('||');
+    if (p.includes(faction)) out.push(p[0] === faction ? p[1] : p[0]);
+  }
+  return out;
+}
+
+function playerAtWar() {
+  const f = activeFaction();
+  return !!f && warsOf(f).length > 0;
+}
+
+function updateModeSwitchUI() {
+  const war = !!state.warMode;
+  document.querySelectorAll('#mode-switch [data-gamemode]').forEach((b) => {
+    b.classList.toggle('active', (b.dataset.gamemode === 'war') === war);
+    if (b.dataset.gamemode === 'war') b.disabled = !playerAtWar();
+  });
+}
+
+function setGameMode(mode, silent) {
+  const want = mode === 'war';
+  if (want && !playerAtWar()) {
+    if (!silent) toast('尚未与任何国家宣战：先在「外交」里对某国宣战才能进入战时状态。', 'war', 3400);
+    return false;
+  }
+  state.warMode = want;
+  document.body.classList.toggle('war-mode', want);
+  document.body.classList.toggle('build-mode', !want);
+  if (state.map) { state.map.setArmyVisibility(want); state.map.capitalClickable = !want; }
+  updateModeSwitchUI();
+  if (!want && state.selectedArmy) clearSelection(true);
+  if (!want && state.claimMode) setClaimMode(false);
+  if (!silent) toast(want ? '进入战时状态 · 军队模式' : '回到建设界面 · 军队已隐藏（仅国力栏显示）', '', 2400);
+  renderMyArmies(true);
+  renderConstructionPanel();
+  return true;
+}
+
+function declareWar(a, b) {
+  if (!a || !b || a === b || areAllied(a, b)) return false;
+  const key = warKey(a, b);
+  if (state.wars.has(key)) return false;
+  state.wars.add(key);
+  addEvent(eraPolityName(a, state.currentYear) + ' 向 ' + eraPolityName(b, state.currentYear) + ' 宣战！');
+  worldBroadcast(eraPolityName(a, state.currentYear) + ' 向 ' + eraPolityName(b, state.currentYear) + ' 宣战', 'war');
+  const mine = activeFaction();
+  if (mine === a || mine === b) setGameMode('war', true);
+  updateModeSwitchUI();
+  renderDiplomacy();
+  return true;
+}
+
+function makePeace(a, b) {
+  if (!a || !b) return;
+  const key = warKey(a, b);
+  if (!state.wars.has(key)) return;
+  state.wars.delete(key);
+  addEvent(eraPolityName(a, state.currentYear) + ' 与 ' + eraPolityName(b, state.currentYear) + ' 停战');
+  if (activeFaction() === a || activeFaction() === b) {
+    if (!playerAtWar()) setGameMode('build', true);
+  }
+  updateModeSwitchUI();
+  renderDiplomacy();
+}
+
+function toggleWar(faction) {
+  const self = activeFaction();
+  if (!self || !faction || self === faction || isRebelFaction(faction)) return;
+  if (areAtWar(self, faction)) {
+    makePeace(self, faction);
+    toast('已与 ' + eraPolityName(faction, state.currentYear) + ' 停战。', '', 2600);
+    return;
+  }
+  const eco = ensureEconomy(self);
+  if (!eco || (Number(eco.politics) || 0) < WAR_DECLARE_COST) {
+    toast('宣战需要 ' + nf.format(WAR_DECLARE_COST) + ' 政治力量（当前 ' + nf.format(Math.floor(eco ? eco.politics || 0 : 0)) + '）。', 'war', 3200);
+    return;
+  }
+  eco.politics -= WAR_DECLARE_COST;
+  declareWar(self, faction);
+  toast('已向 ' + eraPolityName(faction, state.currentYear) + ' 宣战 · 进入战时状态 / 军队模式', 'war', 3200);
+  updateResourceUI();
+}
+
+// 未宣战就进攻：扣政治力量，并引来其他国家的小拨增援
+function punishUndeclaredAttack(attackerFaction, targetFaction, at) {
+  if (!attackerFaction || !targetFaction || attackerFaction === targetFaction) return;
+  if (areAtWar(attackerFaction, targetFaction)) return;
+  const eco = ensureEconomy(attackerFaction);
+  if (eco) eco.politics = Math.max(0, (Number(eco.politics) || 0) - UNDECLARED_ATTACK_PENALTY);
+  addEvent('未宣战而进攻 ' + eraPolityName(targetFaction, state.currentYear) + '：政治力量 -' + UNDECLARED_ATTACK_PENALTY + '，各国志愿军驰援');
+  if (isHumanFaction(attackerFaction)) toast('未宣战就进攻！政治力量 -' + UNDECLARED_ATTACK_PENALTY + '，其他国家派出志愿军增援 ' + eraPolityName(targetFaction, state.currentYear), 'war', 3600);
+  updateResourceUI();
+  spawnVolunteerReinforcement(targetFaction, at, attackerFaction);
+}
+
+function spawnVolunteerReinforcement(defenderFaction, at, attackerFaction) {
+  if (!at || !defenderFaction) return;
+  const others = [...new Set(state.armies.map((a) => a.faction))].filter((f) => f !== defenderFaction && f !== attackerFaction && !isRebelFaction(f));
+  if (!others.length) return;
+  const donor = others[Math.floor(Math.random() * others.length)];
+  let lon = at[0] + (Math.random() - 0.5) * 3;
+  let lat = clamp(at[1] + (Math.random() - 0.5) * 3, -70, 78);
+  lon = ((lon + 180) % 360 + 360) % 360 - 180;
+  if (!isLandAt(lon, lat)) { const land = nearestLandPoint(lon, lat); if (!land) return; lon = land[0]; lat = land[1]; }
+  const troops = 12000 + Math.floor(Math.random() * 12000);
+  const unit = unitsForYear(state.currentYear).filter((u) => !u.naval && !u.air)[Math.floor(Math.random() * 3)] || unitsForYear(state.currentYear)[0];
+  const id = 'army-volunteer-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 9999);
+  state.armies.push({
+    id: id, faction: defenderFaction, factionCn: eraPolityName(defenderFaction, state.currentYear),
+    title: '志愿军 · ' + eraPolityName(donor, state.currentYear) + '志愿军', shortTitle: '志愿军',
+    color: eraColor(defenderFaction, state.snapshotYear || state.currentYear),
+    lon: lon, lat: lat, home: [lon, lat], troops: troops, maxTroops: troops,
+    unit: unit.id, unitName: unit.name, attack: unit.attack, defense: unit.defense, speed: unit.speed, weight: unit.weight,
+    naval: false, morale: 90, status: '驻守', march: null, ordinal: 0, armyCount: 1, subjectArea: 0, year: state.snapshotYear, index: state.armies.length,
+    volunteer: true
+  });
+  state.map.setArmies(state.armies);
+  addEvent('各国志愿军驰援 ' + eraPolityName(defenderFaction, state.currentYear) + '：' + num(troops) + ' 人');
+  renderMyArmies(true);
+  return troops;
+}
+
+/* -------------------------------------------------- 战后处置：并入版图 / 战争赔款 */
+const WAR_REPARATIONS = { money: 3000, manpower: 5000 };
+
+function warSettlement(key) {
+  if (!state.warSettlements || typeof state.warSettlements !== 'object') state.warSettlements = {};
+  if (!state.warSettlements[key]) state.warSettlements[key] = { annexed: false, reparations: false };
+  return state.warSettlements[key];
+}
+
+function conquestCoveredBy(faction, lon, lat) {
+  for (const c of state.conquests) {
+    if (!c || c.owner !== faction || !Array.isArray(c.rings)) continue;
+    for (const ring of c.rings) {
+      if (Array.isArray(ring) && ring.length >= 4 && pointInRing(lon, lat, ring)) return true;
+    }
+  }
+  return false;
+}
+
+function factionFullyConquered(f, byFaction) {
+  if (!state.layer || !Array.isArray(state.layer.features)) return false;
+  let total = 0;
+  for (const feature of state.layer.features) {
+    if (!feature || feature.subject !== f || !feature.raw) continue;
+    for (const poly of feature.raw) {
+      const outer = poly && poly[0];
+      if (!Array.isArray(outer) || outer.length < 3) continue;
+      total++;
+      const c = ringCenter(outer);
+      if (!conquestCoveredBy(byFaction, c[0], c[1])) return false;
+    }
+  }
+  return total > 0;
+}
+
+function warSpoilCandidates() {
+  const mine = activeFaction();
+  if (!mine) return [];
+  const all = new Set();
+  for (const a of state.armies) if (a && a.faction) all.add(a.faction);
+  if (state.layer) {
+    for (const g of (state.layer.groups || [])) if (g && g.subject) all.add(g.subject);
+    for (const f of (state.layer.features || [])) if (f && f.subject) all.add(f.subject);
+  }
+  const out = [];
+  for (const f of all) {
+    if (!f || f === mine || isRebelFaction(f) || areAllied(mine, f)) continue;
+    const key = warKey(mine, f);
+    const st = state.warSettlements && state.warSettlements[key];
+    if (!areAtWar(mine, f) && !st) continue;
+    const settled = warSettlement(key);
+    if (settled.annexed && settled.reparations) continue;
+    const armies = state.armies.filter((a) => a.faction === f).length;
+    const conquered = armies === 0 ? false : factionFullyConquered(f, mine);
+    if (armies === 0 || conquered) out.push({ faction: f, name: eraPolityName(f, state.currentYear), armies: armies, conquered: conquered, st: settled });
+  }
+  return out;
+}
+
+function renderWarSpoils() {
+  const box = ui['war-spoils'];
+  if (!box) return;
+  const list = warSpoilCandidates();
+  if (!list.length) { box.innerHTML = ''; box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  box.innerHTML = '<div class="spoils-title">战后处置 · 并入版图 / 战争赔款</div>' + list.map((c) => {
+    const why = c.conquered ? '领土已全部占领' : '军队已全灭';
+    const annexBtn = c.st.annexed ? '<span class="spoils-done">已并入版图</span>' : '<button class="spoils-annex" data-spoil-annex="' + esc(c.faction) + '">并入版图</button>';
+    const payBtn = c.st.reparations ? '<span class="spoils-done">已收赔款</span>' : '<button data-spoil-reparations="' + esc(c.faction) + '">收取战争赔款（' + nf.format(WAR_REPARATIONS.money) + ' 金 · ' + nf.format(WAR_REPARATIONS.manpower) + ' 人力）</button>';
+    return '<div class="spoils-row"><div class="spoils-info"><b>' + esc(c.name) + '</b><small>' + why + ' · ' + c.armies + ' 支军团残存</small></div>' +
+      '<div class="spoils-actions">' + annexBtn + payBtn + '</div></div>';
+  }).join('');
+}
+
+function annexDefeatedFaction(faction) {
+  const mine = activeFaction();
+  if (!mine || !faction) return;
+  const key = warKey(mine, faction);
+  const st = warSettlement(key);
+  if (st.annexed) return;
+  if (!state.layer) return;
+  const color = eraColor(mine, state.currentYear) || '#d8b26a';
+  let added = 0;
+  for (const feature of state.layer.features) {
+    if (!feature || feature.subject !== faction || !feature.raw) continue;
+    for (const poly of feature.raw) {
+      if (!Array.isArray(poly) || !Array.isArray(poly[0]) || poly[0].length < 3) continue;
+      state.conquests.push({ owner: mine, color: color, fromFaction: faction, rings: poly, at: ringCenter(poly[0]), year: state.currentYear });
+      added++;
+    }
+  }
+  if (!added) { toast('没有可并入的领土。', 'war', 2600); return; }
+  if (state.conquests.length > MAX_CONQUESTS) state.conquests.splice(0, state.conquests.length - MAX_CONQUESTS);
+  state.map.setConquests(state.conquests);
+
+  // 该国残军解除武装
+  if (state.armies.some((a) => a.faction === faction)) {
+    const removed = new Set(state.armies.filter((a) => a.faction === faction).map((a) => a.id));
+    state.armies = state.armies.filter((a) => a.faction !== faction);
+    state.map.setArmies(state.armies);
+    if (state.selectedArmy && removed.has(state.selectedArmy.id)) clearSelection(true);
+    renderMyArmies(true);
+  }
+  st.annexed = true;
+
+  const nameMine = eraPolityName(mine, state.currentYear);
+  const nameFoe = eraPolityName(faction, state.currentYear);
+  state.wars.delete(key);
+  if (!playerAtWar()) setGameMode('build', true);
+  updateModeSwitchUI();
+  addEvent(nameMine + ' 吞并 ' + nameFoe + '，其领土并入版图');
+  worldBroadcast(nameMine + ' 吞并了 ' + nameFoe, 'win');
+  toast('已并入版图：' + nameFoe, 'good', 3200);
+  renderDiplomacy();
+  renderPowerList();
+  renderStats();
+}
+
+function collectWarReparations(faction) {
+  const mine = activeFaction();
+  if (!mine || !faction) return;
+  const key = warKey(mine, faction);
+  const st = warSettlement(key);
+  if (st.reparations) return;
+  const eco = ensureEconomy(mine);
+  if (!eco) return;
+  const foeEco = ensureEconomy(faction);
+  if (foeEco) {
+    foeEco.money = Math.max(0, (Number(foeEco.money) || 0) - WAR_REPARATIONS.money);
+    foeEco.manpower = Math.max(0, (Number(foeEco.manpower) || 0) - WAR_REPARATIONS.manpower);
+  }
+  eco.money += WAR_REPARATIONS.money;
+  eco.manpower += WAR_REPARATIONS.manpower;
+  st.reparations = true;
+  addEvent(eraPolityName(mine, state.currentYear) + ' 向 ' + eraPolityName(faction, state.currentYear) + ' 收取战争赔款：' + nf.format(WAR_REPARATIONS.money) + ' 金 · ' + nf.format(WAR_REPARATIONS.manpower) + ' 人力');
+  toast('已收取战争赔款：' + nf.format(WAR_REPARATIONS.money) + ' 金 · ' + nf.format(WAR_REPARATIONS.manpower) + ' 人力', 'good', 3200);
+  updateResourceUI();
+  renderDiplomacy();
+}
+
+function checkWarSpoils() {
+  if (!state.initialized) return;
+  const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  if (state._spoilsAt && now - state._spoilsAt < 2500) return;
+  state._spoilsAt = now;
+  const list = warSpoilCandidates();
+  const sig = list.map((c) => c.faction + (c.st.annexed ? 'A' : '') + (c.st.reparations ? 'R' : '')).join(',');
+  if (sig !== state._spoilsSig) {
+    state._spoilsSig = sig;
+    if (list.length) toast('⚔ 战后处置：' + list.map((c) => c.name).join('、') + ' 已瓦解，可「并入版图」或「收取战争赔款」（外交面板）', 'good', 4600);
+  }
+  if (ui['diplomacy-panel'] && !ui['diplomacy-panel'].classList.contains('hidden')) renderWarSpoils();
 }
 
 function openDiplomacy() {
@@ -3743,7 +4370,8 @@ function renderDiplomacy() {
   }
   const list = Array.from(groups.values()).sort((a, b) => a.distance - b.distance || b.troops - a.troops);
   const allies = allianceCount(faction);
-  ui['diplomacy-summary'].textContent = eraPolityName(faction, state.currentYear) + ' · 盟友 ' + allies + ' / ' + MAX_ALLIANCES + ' · 按距离远近排序 · 结盟双方不会互相交战';
+  const _ecoNow = ensureEconomy(faction);
+  ui['diplomacy-summary'].textContent = eraPolityName(faction, state.currentYear) + ' · 盟友 ' + allies + ' / ' + MAX_ALLIANCES + ' · 政治力量 ' + nf.format(Math.floor(_ecoNow ? _ecoNow.politics || 0 : 0)) + '（宣战 ' + WAR_DECLARE_COST + '）· 默认不交战，宣战后才能占领';
   const allyFactions = [];
   for (const key of state.alliances) {
     const parts = key.split('||');
@@ -3754,10 +4382,19 @@ function renderDiplomacy() {
   ui['diplomacy-allies'].innerHTML = allyFactions.map((f) => '<span class="ally-chip">' + esc(eraPolityName(f, state.currentYear)) + '<button data-ally-faction="' + esc(f) + '">取消结盟</button></span>').join('');
   ui['diplomacy-list'].innerHTML = list.map((g) => {
     const allied = areAllied(faction, g.faction);
+    const atWar = areAtWar(faction, g.faction);
     const disabled = !allied && allies >= MAX_ALLIANCES;
-    return '<div class="diplomacy-row"><div><b>' + esc(g.name) + '</b><small>' + num(g.distance) + ' km · ' + g.count + ' 支军团 · ' + num(g.troops) + ' 人</small></div>' +
-      '<button data-ally-faction="' + esc(g.faction) + '" class="' + (allied ? 'allied' : '') + '"' + (disabled ? ' disabled' : '') + '>' + (allied ? '取消结盟' : '结盟') + '</button></div>';
+    const warBtn = allied ? '' : '<button data-war-faction="' + esc(g.faction) + '" class="' + (atWar ? 'atwar' : '') + '">' + (atWar ? '停战' : '宣战') + '</button>';
+    return '<div class="diplomacy-row"><div><b>' + esc(g.name) + (atWar ? ' <em class="war-flag">⚔ 交战中</em>' : '') + '</b><small>' + num(g.distance) + ' km · ' + g.count + ' 支军团 · ' + num(g.troops) + ' 人</small></div>' +
+      '<span class="diplomacy-actions">' + warBtn + '<button data-ally-faction="' + esc(g.faction) + '" class="' + (allied ? 'allied' : '') + '"' + (disabled ? ' disabled' : '') + '>' + (allied ? '取消结盟' : '结盟') + '</button></span></div>';
   }).join('');
+  if (ui['war-target']) {
+    const cur = ui['war-target'].value;
+    ui['war-target'].innerHTML = '<option value="">— 选择要宣战的国家 —</option>' + list.filter((g) => !areAllied(faction, g.faction)).map((g) => '<option value="' + esc(g.faction) + '">' + esc(eraPolityName(g.faction, state.currentYear)) + (areAtWar(faction, g.faction) ? '（交战中）' : '') + '</option>').join('');
+    if (cur && Array.from(ui['war-target'].options).some((o) => o.value === cur)) ui['war-target'].value = cur;
+    if (ui['war-declare-btn']) ui['war-declare-btn'].disabled = (Number(_ecoNow && _ecoNow.politics) || 0) < WAR_DECLARE_COST;
+  }
+  renderWarSpoils();
 }
 
 function toggleAlliance(faction) {
@@ -3787,6 +4424,42 @@ function bindDiplomacy() {
   };
   ui['diplomacy-list'].addEventListener('click', handleAlly);
   ui['diplomacy-allies'].addEventListener('click', handleAlly);
+  ui['diplomacy-list'].addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-war-faction]');
+    if (btn) toggleWar(btn.dataset.warFaction);
+  });
+  if (ui['mode-switch']) {
+    ui['mode-switch'].addEventListener('click', (e) => {
+      const b = e.target.closest('[data-gamemode]');
+      if (b) setGameMode(b.dataset.gamemode);
+    });
+  }
+  if (ui['war-declare-btn']) {
+    ui['war-declare-btn'].addEventListener('click', () => {
+      const self = activeFaction();
+      const target = ui['war-target'] ? ui['war-target'].value : '';
+      if (!self) return;
+      if (!target) { toast('先在「宣战对象」下拉框里选择一个国家。', '', 2600); return; }
+      if (areAtWar(self, target)) { toast('已经与 ' + eraPolityName(target, state.currentYear) + ' 交战中，可在下面列表里点「停战」。', '', 2600); return; }
+      const eco = ensureEconomy(self);
+      if (!eco || (Number(eco.politics) || 0) < WAR_DECLARE_COST) {
+        toast('宣战需要 ' + nf.format(WAR_DECLARE_COST) + ' 政治力量（当前 ' + nf.format(Math.floor(eco ? eco.politics || 0 : 0)) + '）。', 'war', 3000);
+        return;
+      }
+      const nm = eraPolityName(target, state.currentYear);
+      if (typeof window.confirm === 'function' && !window.confirm('确定向 ' + nm + ' 宣战？将花费 ' + WAR_DECLARE_COST + ' 政治力量。')) return;
+      toggleWar(target);
+    });
+  }
+  if (ui['war-spoils']) {
+    ui['war-spoils'].addEventListener('click', (e) => {
+      const ab = e.target.closest('[data-spoil-annex]');
+      if (ab) { annexDefeatedFaction(ab.dataset.spoilAnnex); return; }
+      const rb = e.target.closest('[data-spoil-reparations]');
+      if (rb) collectWarReparations(rb.dataset.spoilReparations);
+    });
+  }
+  updateModeSwitchUI();
 }
 
 function openTechTree() {
@@ -3924,6 +4597,7 @@ function captureTerritory(attacker, targetFaction, at, from) {
   if (!target) return null;
   if (!targetFactionName) targetFactionName = target.feature.subject;
   if (!targetFactionName || targetFactionName === attacker.faction || areAllied(attacker.faction, targetFactionName)) return null;
+  if (!areAtWar(attacker.faction, targetFactionName)) return null; // 必须宣战才能占领他国领土
   let dx = at[0] - (from ? from[0] : at[0]);
   let dy = at[1] - (from ? from[1] : at[1]);
   if (Math.abs(dx) > 180) dx = dx > 0 ? dx - 360 : dx + 360;
@@ -4020,6 +4694,7 @@ function startCombatLoop() {
 
 function beginCombatContact(a, b) {
   if (!a || !b) return;
+  if (!areAtWar(a.faction, b.faction)) return;
   const first = a.status !== '交战中' && b.status !== '交战中';
   a.status = '交战中';
   b.status = '交战中';
@@ -4106,6 +4781,7 @@ function combatTick() {
     for (let j = i + 1; j < armies.length; j++) {
       const a = armies[i], b = armies[j];
       if (a.faction === b.faction || areAllied(a.faction, b.faction)) continue;
+      if (!areAtWar(a.faction, b.faction)) continue; // 默认和平：只有宣战的国家才会交战
       if (getDistanceKm([a.lon, a.lat], [b.lon, b.lat]) > COMBAT_RANGE_KM) continue;
       if (!(a.status === '交战中' || b.status === '交战中' || a.march || b.march)) continue;
       if (a.retreating || b.retreating) continue;
@@ -4184,8 +4860,8 @@ function applyCombatDamage(a, b) {
   const techB = techMultiplier(b.faction);
   const weightA = Number(a.weight) || 1;
   const weightB = Number(b.weight) || 1;
-  let powerA = Math.max(1, a.troops) * moraleCombatFactor(a.morale) * techA * weightA * fortCombatMultiplier(a);
-  let powerB = Math.max(1, b.troops) * moraleCombatFactor(b.morale) * techB * weightB * fortCombatMultiplier(b);
+  let powerA = Math.max(1, a.troops) * moraleCombatFactor(a.morale) * techA * weightA * fortCombatMultiplier(a) * cityDefenseMultiplier(a);
+  let powerB = Math.max(1, b.troops) * moraleCombatFactor(b.morale) * techB * weightB * fortCombatMultiplier(b) * cityDefenseMultiplier(b);
   if (a.ambush && !a.ambushUsed) {
     const zone = terrainAt(a.lon, a.lat);
     a.ambushUsed = true;
@@ -4547,6 +5223,14 @@ function resetCampaign() {
   state.tech = new Map();
   state.economy = new Map();
   state.alliances = new Set();
+  state.wars = new Set();
+  state.warMode = false;
+  state.warSettlements = {};
+  state._spoilsSig = '';
+  state._spoilsAt = 0;
+  document.body.classList.remove('war-mode');
+  document.body.classList.add('build-mode');
+  if (state.map) { state.map.setArmyVisibility(false); state.map.capitalClickable = true; }
   state.ports = [];
   state.forts = [];
   state.cities = [];
@@ -4661,6 +5345,7 @@ function applyPanelState() {
   ui['army-reveal'].setAttribute('aria-expanded', String(hasArmy && armyHidden));
   const resourceHidden = !!state.panelHidden.resource;
   ui['resource-dock'].classList.toggle('panel-collapsed', resourceHidden);
+  if (ui['construction-panel']) ui['construction-panel'].classList.toggle('panel-collapsed', resourceHidden);
   ui['resource-reveal'].classList.toggle('hidden', !resourceHidden);
   ui['resource-hide'].setAttribute('aria-expanded', String(!resourceHidden));
   ui['resource-reveal'].setAttribute('aria-expanded', String(resourceHidden));
@@ -4685,7 +5370,7 @@ function setPanelHidden(key, hidden, announce) {
     const msgs = {
       chronicle: '时代档案已收起，点击左侧页签恢复。',
       army: '军团档案已收起，点击右侧页签恢复。',
-      resource: '国力栏已收起，点击右侧页签恢复。',
+      resource: '国力与建设栏已收起，点击右侧页签恢复。',
       hint: '统帅手册已收起，点击右侧页签恢复。',
       timeline: '时间轴已收起，点击底部中央的页签恢复。'
     };
@@ -4729,7 +5414,7 @@ function captureReplayFrame() {
       color: a.color, lon: a.lon, lat: a.lat, troops: a.troops, maxTroops: a.maxTroops,
       morale: a.morale, status: a.status, unit: a.unit, unitName: a.unitName,
       attack: a.attack, defense: a.defense, speed: a.speed, weight: a.weight,
-      naval: !!a.naval, explorer: !!a.explorer, ambush: !!a.ambush,
+      naval: !!a.naval, air: !!a.air, explorer: !!a.explorer, ambush: !!a.ambush,
       ordinal: a.ordinal, armyCount: a.armyCount, subjectArea: a.subjectArea, year: a.year
     })),
     conquests: cloneJson(state.conquests) || [],
@@ -5155,9 +5840,12 @@ function buildSaveRecord(id, name, createdAt) {
     tech: Array.from(state.tech.entries()),
     economy: Array.from(state.economy.entries()),
     alliances: Array.from(state.alliances),
+    wars: Array.from(state.wars),
+    warMode: !!state.warMode,
+    warSettlements: state.warSettlements || {},
     ports: state.ports.map((p) => ({ id: p.id, owner: p.owner, name: p.name, lon: p.lon, lat: p.lat, color: p.color, cargo: p.cargo || 0, passenger: p.passenger || 0 })),
     forts: state.forts.map((f) => ({ id: f.id, owner: f.owner, name: f.name, lon: f.lon, lat: f.lat, level: f.level, color: f.color })),
-    cities: state.cities.map((c) => ({ id: c.id, owner: c.owner, name: c.name, lon: c.lon, lat: c.lat, level: c.level, color: c.color })),
+    cities: state.cities.map((c) => ({ id: c.id, owner: c.owner, name: c.name, lon: c.lon, lat: c.lat, level: c.level, color: c.color, capital: !!c.capital })),
     routes: state.routes.map((r) => ({ id: r.id, owner: r.owner, fromPortId: r.fromPortId, toFaction: r.toFaction, toLon: r.toLon, toLat: r.toLat })),
     newArmyCounter: state.newArmyCounter,
     rebelCounter: state.rebelCounter,
@@ -5176,7 +5864,7 @@ function buildSaveRecord(id, name, createdAt) {
       troops: Math.round(a.troops), maxTroops: Math.round(a.maxTroops || a.troops), morale: Math.round(a.morale), status: a.status || '驻守',
       ambush: !!a.ambush,
       customName: a.customName || '', customShort: a.customShort || '', explorer: !!a.explorer, colonyId: a.colonyId || null,
-      unit: a.unit || '', unitName: a.unitName || '', attack: a.attack || 1, defense: a.defense || 1, speed: a.speed || 1, weight: a.weight || 1, naval: !!a.naval
+      unit: a.unit || '', unitName: a.unitName || '', attack: a.attack || 1, defense: a.defense || 1, speed: a.speed || 1, weight: a.weight || 1, naval: !!a.naval, air: !!a.air
     })),
     conquests: state.conquests.map((c) => ({ id: c.id, owner: c.owner, color: c.color, fromFaction: c.fromFaction, rings: c.rings, at: c.at, year: c.year, colony: !!c.colony, development: c.development || 0, name: c.name || '' })),
     events: state.sessionEvents.slice(0, 14).map((e) => ({ text: e.text, year: e.year, at: e.at || Date.now() })),
@@ -5326,12 +6014,22 @@ function loadSaveGame(save) {
   state.tech = new Map(Array.isArray(save.tech) ? save.tech : []);
   state.economy = new Map(Array.isArray(save.economy) ? save.economy : []);
   state.alliances = new Set(Array.isArray(save.alliances) ? save.alliances : []);
+  state.wars = new Set(Array.isArray(save.wars) ? save.wars : []);
+  state.warMode = !!save.warMode;
+  state.warSettlements = (save.warSettlements && typeof save.warSettlements === 'object') ? save.warSettlements : {};
+  state._spoilsSig = '';
+  state._spoilsAt = 0;
+  if (state.map) { state.map.setArmyVisibility(state.warMode); state.map.capitalClickable = !state.warMode; }
+  document.body.classList.toggle('war-mode', state.warMode);
+  document.body.classList.toggle('build-mode', !state.warMode);
+  updateModeSwitchUI();
   state.ports = Array.isArray(save.ports) ? save.ports.filter((p) => p && p.owner && Number.isFinite(Number(p.lon)) && Number.isFinite(Number(p.lat))).map((p) => ({ id: p.id || ('port-' + Math.random().toString(36).slice(2, 8)), owner: p.owner, name: p.name || '港口', lon: Number(p.lon), lat: Number(p.lat), color: p.color || '#d9b26b', cargo: Number(p.cargo) || 0, passenger: Number(p.passenger) || 0 })) : [];
   state.map.setPorts(state.ports);
   state.forts = Array.isArray(save.forts) ? save.forts.filter((f) => f && f.owner && Number.isFinite(Number(f.lon)) && Number.isFinite(Number(f.lat))).map((f) => ({ id: f.id || ('fort-' + Math.random().toString(36).slice(2, 8)), owner: f.owner, name: f.name || '要塞', lon: Number(f.lon), lat: Number(f.lat), level: clamp(Number(f.level) || 1, 1, 3), color: f.color || '#c9a766' })) : [];
   state.map.setForts(state.forts);
-  state.cities = Array.isArray(save.cities) ? save.cities.filter((c) => c && c.owner && Number.isFinite(Number(c.lon)) && Number.isFinite(Number(c.lat))).map((c) => ({ id: c.id || ('city-' + Math.random().toString(36).slice(2, 8)), owner: c.owner, name: c.name || '新城', lon: Number(c.lon), lat: Number(c.lat), level: Number(c.level) || 1, color: c.color || '#d9b26b' })) : [];
+  state.cities = Array.isArray(save.cities) ? save.cities.filter((c) => c && c.owner && Number.isFinite(Number(c.lon)) && Number.isFinite(Number(c.lat))).map((c) => ({ id: c.id || ('city-' + Math.random().toString(36).slice(2, 8)), owner: c.owner, name: c.name || '新城', lon: Number(c.lon), lat: Number(c.lat), level: Number(c.level) || 1, color: c.color || '#d9b26b', capital: !!c.capital })) : [];
   state.map.setCustomCities(state.cities);
+  rebuildCapitals();
   state.routes = Array.isArray(save.routes) ? save.routes.filter((r) => r && r.owner && r.fromPortId && r.toFaction).map((r) => ({ id: r.id || ('route-' + Math.random().toString(36).slice(2, 8)), owner: r.owner, fromPortId: r.fromPortId, toFaction: r.toFaction, toLon: Number(r.toLon) || 0, toLat: Number(r.toLat) || 0 })) : [];
   state.recruitTimes = new Map();
   state.newArmyCounter = Number(save.newArmyCounter) || 0;
@@ -5392,7 +6090,7 @@ function loadSaveGame(save) {
         defense: Number(item.defense) || unit.defense,
         speed: Number(item.speed) || unit.speed,
         weight: Number(item.weight) || unit.weight,
-        naval: !!item.naval, explorer: !!item.explorer, colonyId: item.colonyId || null
+        naval: !!item.naval, air: !!item.air, explorer: !!item.explorer, colonyId: item.colonyId || null
       };
       ensureTechForFaction(faction);
       ensureEconomy(faction);
@@ -5580,7 +6278,7 @@ function aiBuildArmy(faction) {
     shortTitle: baseTitle + '·新军',
     color: eraColor(faction, state.snapshotYear || state.currentYear),
     lon, lat, home: [lon, lat], troops, maxTroops: troops,
-    unit: unit.id, unitName: unit.name, attack: unit.attack, defense: unit.defense, speed: unit.speed, weight: unit.weight, naval: !!unit.naval,
+    unit: unit.id, unitName: unit.name, attack: unit.attack, defense: unit.defense, speed: unit.speed, weight: unit.weight, naval: !!unit.naval, air: !!unit.air,
     morale: INITIAL_MORALE,
     status: '驻守', march: null, ordinal: total, armyCount: total + 1,
     subjectArea: 0, year: state.snapshotYear, index: state.armies.length

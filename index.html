@@ -110,10 +110,15 @@
     <button class="panel-reveal panel-reveal-left hidden" id="chronicle-reveal" title="显示时代档案" aria-label="显示时代档案" aria-controls="chronicle" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg><span>时代档案</span></button>
 
     <aside class="right-stack">
+      <div class="mode-switch" id="mode-switch" role="tablist" aria-label="建设 / 战时">
+        <button data-gamemode="build" class="active">建设</button>
+        <button data-gamemode="war">战时</button>
+      </div>
       <section class="resource-dock glass" id="resource-dock">
         <div class="resource-head"><span>国力</span><small>+100 金 · +1,000 人力 / 秒</small><button class="panel-hide" id="resource-hide" title="隐藏国力栏" aria-label="隐藏国力栏" aria-controls="resource-dock" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20L20 4"/></svg></button></div>
         <div class="resource-row"><span>金钱</span><b id="res-money">5,000</b></div>
         <div class="resource-row"><span>人力</span><b id="res-manpower">20,000</b></div>
+        <div class="resource-row"><span>政治力量</span><b id="res-politics">100</b></div>
         <div class="resource-row"><span>港口</span><b id="res-ports">0</b></div>
         <div class="resource-actions"><button id="build-army-btn">建军</button><button id="build-port-btn">建港</button><button id="infra-btn">设施</button><button id="tech-tree-btn">科技树</button><button id="diplomacy-btn">外交</button></div>
         <div class="unit-picker">
@@ -129,6 +134,36 @@
             <button id="army-rename-save">确定</button><button id="army-rename-cancel">取消</button>
           </div>
         </div>
+      </section>
+
+      <section class="construction-panel glass" id="construction-panel" aria-labelledby="construction-title">
+        <div class="construction-head">
+          <h3 id="construction-title">建设<span>营造司</span></h3>
+          <span class="construction-count" id="construction-count">0 座城市</span>
+        </div>
+        <div class="construction-project">
+          <div class="construction-icon" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><path d="M5 27h22M7 27V14l9-7 9 7v13M11 27v-7h10v7M12 13.5h1.5v3H12zM15.25 13.5h1.5v3h-1.5zM18.5 13.5h1.5v3h-1.5z"/></svg>
+          </div>
+          <div class="construction-summary">
+            <div class="construction-project-head">
+              <b>营建新城</b>
+              <span class="construction-state" id="construction-state">待选军团</span>
+              <span class="construction-cost" id="construction-cost">3,000 金 · 5,000 人力</span>
+            </div>
+            <p class="construction-site" id="construction-site">先选中一支己方陆军，在控制区内选址</p>
+          </div>
+        </div>
+        <div class="construction-form">
+          <input id="construction-name" maxlength="24" placeholder="新城名称（可留空）" autocomplete="off" aria-label="新城名称">
+          <button id="construction-build-city" type="button" disabled>建城</button>
+        </div>
+        <p class="construction-hint" id="construction-hint">在「我的军队」点「控制」即可选择军团。</p>
+        <div class="construction-cities-head">
+          <span>我方城市 <small id="construction-city-count">0</small></span>
+          <small class="construction-income">+8 金 · +40 人力 / 秒</small>
+        </div>
+        <div class="construction-cities" id="construction-cities"></div>
       </section>
 
       <section class="army-panel glass hidden" id="army-panel" aria-live="polite">
@@ -171,7 +206,7 @@
         <div class="hint-step"><b>01</b><p>点击地图上的军队图标。带金色光环的军团属于你。</p></div>
         <div class="hint-step"><b>02</b><p>选中己方军团后，点击地图或敌军军队图标会优先行军；点自己的军队图标取消选中。点击他国军队图标可以查看，单机中还能「接管此国」；渡河会损失兵力和士气。</p></div>
         <div class="hint-step"><b>03</b><p>时间轴默认以每分钟 4 年前进；每个国家按面积拥有 2—5 支军团，每支初始 9—10 万人。己方控制区会自动补给，非海军跨海航渡速度是陆地的 1/3，海军航行速度与陆军相同。</p></div>
-        <div class="hint-step"><b>04</b><p>右侧「国力」显示金钱与人力，每秒获得 100 金、1,000 人力。点击「建军」后在地图选位置部署新军；点击「科技树」按时代购买军备。3 秒内征兵 7 次会引发 2 万人反叛军。</p></div>
+        <div class="hint-step"><b>04</b><p>右侧「国力」显示金钱与人力，每秒获得 100 金、1,000 人力。其下「建设」面板可选中己方陆军、命名并营建新城，城市会立刻标绘在地图上。3 秒内征兵 7 次会引发 2 万人反叛军。</p></div>
         <button class="text-link" id="guide-link">查看完整指南 <span>↗</span></button>
       </section>
 
@@ -184,6 +219,12 @@
     <aside class="diplomacy-panel hidden" id="diplomacy-panel" aria-hidden="true">
       <div class="tech-head"><div><span class="panel-topline">外交</span><h3>同盟与关系</h3></div><button class="drawer-close" id="diplomacy-close" aria-label="关闭外交">×</button></div>
       <div class="diplomacy-summary" id="diplomacy-summary">—</div>
+      <div class="war-target-row" id="war-target-row">
+        <label for="war-target">宣战对象</label>
+        <select id="war-target"><option value="">— 选择要宣战的国家 —</option></select>
+        <button id="war-declare-btn">宣战</button>
+      </div>
+      <div class="war-spoils hidden" id="war-spoils"></div>
       <div class="diplomacy-allies" id="diplomacy-allies"></div>
       <div class="diplomacy-list" id="diplomacy-list"></div>
     </aside>
@@ -201,8 +242,7 @@
       </div>
       <div class="infra-note">航线不再消耗货船或客船；只要己方港口与别国建立联系即可持续产生收入。</div>
       <div class="infra-list" id="infra-routes"></div>
-      <div class="infra-subhead">城市</div>
-      <div class="infra-city-row"><button id="infra-city-build">在当前选中军团位置建城</button><small id="infra-city-hint">先选中一支己方陆军</small></div>
+      <p class="infra-city-moved">城市营建已移至右侧「国力」下方的「建设」面板。</p>
     </aside>
 
     <section class="card-battle hidden" id="card-battle" aria-hidden="true">
@@ -228,7 +268,9 @@
             <div class="card-log" id="card-log"></div>
             <div class="card-hand" id="card-hand"></div>
             <div class="card-controls">
-              <span id="card-energy">指挥点 0/0</span>
+              <span id="card-energy">指挥点 0/6</span>
+              <button id="card-dice" title="掷骰子获得本回合指挥点（1–6 点）">🎲 掷骰子</button>
+              <span id="card-dice-result">🎲 —</span>
               <span id="card-turn">回合 1</span>
               <button id="card-end"><span class="end-icon">➜</span><span>结束回合</span></button>
             </div>
@@ -283,6 +325,7 @@
 
     <div class="map-legend glass">
       <span class="legend-item"><i class="legend-dot"></i>历史名城</span>
+      <span class="legend-item"><i class="legend-built-city"></i>营建城市</span>
       <span class="legend-item"><i class="legend-army"></i>军团</span>
       <span class="legend-item"><i class="legend-border"></i>势力疆界</span>
       <span class="legend-item"><i class="legend-river"></i>主要河流</span>
@@ -490,6 +533,7 @@
         </div>
         <h3>历史没有如果，<br>所以我们做了一张。</h3>
         <p>「如果历史」是一颗可以改写历史的三维地球。拖动时间轴，观察政权、国界与名城如何流转；旋转地球、选中军团，向任意方向发出行军命令，让另一种可能发生。</p>
+        <p class="microcopy" id="version-1-1">版本 1.1 · 政治力量与宣战 / 建设与战时 / 城市与空军</p>
         <div class="about-grid">
           <div><b>01</b><span>边界数据</span><p>Historical Basemaps · André Ourednik（GPL-3.0）</p></div>
           <div><b>02</b><span>地形底图</span><p>NASA Blue Marble / WebGL Earth 地形纹理</p></div>

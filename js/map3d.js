@@ -95,6 +95,8 @@ export class WorldMap {
     this.rivers = [];
     this.riverTexPaths = [];
     this.armies = [];
+    this.armiesVisible = true;
+    this.capitalClickable = false;
     this.ports = [];
     this.forts = [];
     this.customCities = [];
@@ -857,11 +859,28 @@ export class WorldMap {
       if (ll && this.cb.onDeploy) this.cb.onDeploy(ll);
       return;
     }
+    // 建设模式：点击首都城市 → 交给 app 处理（可接管别国）
+    if (this.capitalClickable) {
+      for (const h of this.cityHits) {
+        if (h.city && h.city.capital && x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) {
+          if (this.cb.onCityClick) this.cb.onCityClick(h.city, h.name);
+          return;
+        }
+      }
+    }
+    // Built cities stay inspectable even while an army is selected, so clicking
+    // their plaque never turns into an unintended march order.
+    for (const h of this.cityHits) {
+      if (h.city && !h.city.capital && !Array.isArray(h.city.names) && x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) {
+        if (this.cb.onCityClick) this.cb.onCityClick(h.city, h.name);
+        return;
+      }
+    }
     const commandable = !!(this.selectedArmy && this.commandAllowed);
     if (commandable) {
       const selected = this.selectedArmy;
       let target = null;
-      for (const a of this.armies) {
+      if (this.armiesVisible) for (const a of this.armies) {
         if (!this.isFront(a.lon, a.lat)) continue;
         const p = this.project(a.lon, a.lat);
         if ((x - p[0]) ** 2 + (y - p[1] - 2) ** 2 >= 28 ** 2) continue;
@@ -876,7 +895,7 @@ export class WorldMap {
       if (target && this.cb.onMapOrder) this.cb.onMapOrder(target, selected);
       return;
     }
-    for (const a of this.armies) {
+    if (this.armiesVisible) for (const a of this.armies) {
       if (!this.isFront(a.lon, a.lat)) continue;
       const p = this.project(a.lon, a.lat);
       if ((x - p[0]) ** 2 + (y - p[1] - 2) ** 2 < 28 ** 2) {
@@ -900,7 +919,7 @@ export class WorldMap {
 
   hoverAt(x, y) {
     let hit = null;
-    for (const a of this.armies) {
+    if (this.armiesVisible) for (const a of this.armies) {
       if (!this.isFront(a.lon, a.lat)) continue;
       const p = this.project(a.lon, a.lat);
       if ((x - p[0]) ** 2 + (y - p[1] - 2) ** 2 < 28 ** 2) { hit = { kind: 'army', army: a, x: p[0], y: p[1] }; break; }
@@ -1004,7 +1023,7 @@ export class WorldMap {
   }
 
   drawArmyHolds(ctx) {
-    if (!this.armies || this.zoom < 1.35) return;
+    if (!this.armiesVisible || !this.armies || this.zoom < 1.35) return;
     const width = this.width;
     const height = this.height;
     for (const a of this.armies) {
@@ -1058,6 +1077,11 @@ export class WorldMap {
     ctx.restore();
   }
 
+  setArmyVisibility(visible) {
+    this.armiesVisible = !!visible;
+    this.needsDraw = true;
+  }
+
   setClaimMode(on) {
     this.claimMode = !!on;
     this.claimStroke = null;
@@ -1087,7 +1111,7 @@ export class WorldMap {
       cands.push({ g, x: p[0], y: p[1], score: g.area * (generic ? 0.06 : 1) * (stateRe.test(g.subject) ? 1.8 : 1) });
     }
     cands.sort((a, b) => b.score - a.score);
-    const rects = [];
+    const rects = this.builtCityLabelBoxes(ctx);
     const drawn = [];
     for (const c of cands) {
       if (drawn.length >= max) break;
@@ -1138,6 +1162,7 @@ export class WorldMap {
     const active = this.activeCities().filter((c) => c.city.rank >= minRank);
     active.sort((a, b) => b.city.rank - a.city.rank || a.city.id.localeCompare(b.city.id));
     const rects = this.polityLabels.map((p) => [p.x - 65, p.y - 10, p.x + 65, p.y + 10]);
+    for (const r of this.builtCityLabelBoxes(ctx)) rects.push(r);
     const hits = [];
     ctx.save();
     ctx.textBaseline = 'middle';
@@ -1189,26 +1214,91 @@ export class WorldMap {
 
   drawCustomCities(ctx) {
     if (!this.customCities.length) return;
+    const builtRects = this.builtCityLabelBoxes(ctx);
     ctx.save();
     ctx.textBaseline = 'middle';
+    // Capitals sit underneath player-built cities so a newly built city is never
+    // hidden by a capital label in a crowded region.
+    for (const city of this.customCities) if (city.capital) this.drawCapitalCity(ctx, city, builtRects);
+    for (const city of this.customCities) if (!city.capital) this.drawBuiltCity(ctx, city);
+    ctx.restore();
+  }
+
+  builtCityLabelBoxes(ctx) {
+    const boxes = [];
+    if (!this.customCities || !this.customCities.length) return boxes;
+    ctx.save();
+    ctx.font = '600 10.5px "Songti SC", "SimSun", "Microsoft YaHei", serif';
     for (const city of this.customCities) {
+      if (!city || city.capital) continue;
       if (!this.isFront(city.lon, city.lat)) continue;
       const [x, y] = this.project(city.lon, city.lat);
       if (x < 12 || x > this.width - 12 || y < 118 || y > this.height - 112) continue;
-      ctx.fillStyle = 'rgba(248,235,204,0.94)';
-      ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = city.color || '#d9b26b';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      if (this.zoom > 1.2) {
-        ctx.font = '600 10px "Songti SC", "SimSun", "Microsoft YaHei", serif';
-        ctx.textAlign = 'left';
-        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,12,14,0.86)';
-        ctx.strokeText(city.name || '新城', x + 6, y);
-        ctx.fillStyle = 'rgba(248,239,218,0.95)';
-        ctx.fillText(city.name || '新城', x + 6, y);
-      }
+      const tw = ctx.measureText(city.name || '新城').width;
+      boxes.push([x - 10, y - 12, x + 9 + tw + 14, y + 12]);
     }
+    ctx.restore();
+    return boxes;
+  }
+
+  drawCapitalCity(ctx, city, avoidRects) {
+    if (!this.isFront(city.lon, city.lat)) return;
+    const [x, y] = this.project(city.lon, city.lat);
+    if (x < 12 || x > this.width - 12 || y < 118 || y > this.height - 112) return;
+    ctx.fillStyle = 'rgba(248,235,204,0.94)';
+    ctx.beginPath(); ctx.arc(x, y, 3.4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = city.color || '#d9b26b';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 5.2, 0, Math.PI * 2);
+    ctx.strokeStyle = city.color || '#d9b26b'; ctx.lineWidth = 1.2; ctx.stroke();
+    const label = city.name || '都城';
+    ctx.font = '600 10px "Songti SC", "SimSun", "Microsoft YaHei", serif';
+    const tw = ctx.measureText(label).width;
+    const labelBox = [x + 4, y - 11, x + 10 + tw, y + 11];
+    const blocked = (avoidRects || []).some((r) => !(labelBox[2] < r[0] || labelBox[0] > r[2] || labelBox[3] < r[1] || labelBox[1] > r[3]));
+    if (blocked) {
+      this.cityHits.unshift({ x, y, x0: x - 8, y0: y - 10, x1: x + 8, y1: y + 10, city: city, name: label });
+      return;
+    }
+    ctx.textAlign = 'left';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,12,14,0.86)';
+    ctx.strokeText(label, x + 6, y);
+    ctx.fillStyle = 'rgba(250,236,196,0.98)';
+    ctx.fillText(label, x + 6, y);
+    this.cityHits.unshift({ x, y, x0: x - 9, y0: y - 12, x1: x + 88, y1: y + 12, city: city, name: label });
+  }
+
+  drawBuiltCity(ctx, city) {
+    if (!this.isFront(city.lon, city.lat)) return;
+    const [x, y] = this.project(city.lon, city.lat);
+    if (x < 12 || x > this.width - 12 || y < 118 || y > this.height - 112) return;
+    const color = /^#[0-9a-fA-F]{6}$/.test(String(city.color || '')) ? city.color : '#d9b26b';
+    const label = city.name || '新城';
+    ctx.save();
+    // Soft owner-coloured halo plus a dark, gold-outlined city seal.
+    ctx.beginPath(); ctx.arc(x, y, 8.8, 0, Math.PI * 2);
+    ctx.fillStyle = hexA(color, 0.14); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, 5.7, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(4,15,18,0.95)'; ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
+    // A miniature battlement marks these as cities raised by a player.
+    ctx.fillStyle = 'rgba(252,237,203,0.98)';
+    ctx.fillRect(x - 3.1, y - 0.8, 6.2, 4.1);
+    ctx.fillRect(x - 3.1, y - 2.9, 1.5, 2.4);
+    ctx.fillRect(x - 0.75, y - 2.9, 1.5, 2.4);
+    ctx.fillRect(x + 1.6, y - 2.9, 1.5, 2.4);
+    // Always-visible name plaque, regardless of zoom or label density.
+    ctx.font = '600 10.5px "Songti SC", "SimSun", "Microsoft YaHei", serif';
+    const tw = ctx.measureText(label).width;
+    const px = x + 9, py = y - 10, pw = tw + 11, ph = 20;
+    roundRect(ctx, px, py, pw, ph, 4);
+    ctx.fillStyle = 'rgba(3,16,19,0.9)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = hexA(color, 0.68); ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(252,237,203,0.99)';
+    ctx.fillText(label, px + 5.5, y + 0.6);
+    this.cityHits.unshift({ x, y, x0: x - 10, y0: y - 12, x1: px + pw + 3, y1: y + 12, city: city, name: label });
     ctx.restore();
   }
 
@@ -1280,7 +1370,7 @@ export class WorldMap {
   }
 
   drawArmies(ctx, t) {
-    if (!this.armies.length) return;
+    if (!this.armiesVisible || !this.armies.length) return;
     const pulse = (Math.sin(t / 420) + 1) / 2;
     const nameRects = [];
     ctx.save();
