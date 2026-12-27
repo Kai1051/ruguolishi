@@ -268,47 +268,6 @@ body.hud-hidden .panel-reveal { display: none !important; }
 .army-rename input { min-width: 0; flex: 1; height: 25px; padding: 0 6px; border: 1px solid rgba(217,178,107,0.3); border-radius: 3px; background: rgba(255,255,255,0.03); color: #e6d7ba; font-size: 8px; outline: none; }
 .army-rename button { padding: 0 6px; border: 1px solid rgba(217,178,107,0.22); border-radius: 3px; font-size: 7px; color: #d8c08a; }
 
-/* Construction — sits directly below the national-power dock */
-.construction-panel { padding: 11px 14px 10px; border-color: rgba(217,178,107,0.16); background: linear-gradient(145deg, rgba(12,31,35,0.82), rgba(4,16,20,0.75)); }
-.construction-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.construction-head h3 { margin: 0; font-family: var(--serif); font-weight: 500; font-size: 18px; line-height: 1.1; letter-spacing: 0.12em; color: #efdfc0; }
-.construction-head h3 span { margin-left: 8px; font-family: var(--sans); font-size: 7px; font-weight: 400; letter-spacing: 0.2em; color: var(--muted-2); }
-.construction-count { font-family: var(--mono); font-size: 7.5px; color: rgba(217,178,107,0.72); white-space: nowrap; }
-.construction-project { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid rgba(217,178,107,0.13); border-radius: 4px; background: rgba(255,255,255,0.018); }
-.construction-icon { flex: 0 0 34px; width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid rgba(217,178,107,0.27); border-radius: 50%; color: var(--gold-bright); background: radial-gradient(circle, rgba(217,178,107,0.13), rgba(217,178,107,0.02) 72%); }
-.construction-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
-.construction-summary { flex: 1; min-width: 0; }
-.construction-project-head { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.construction-project-head b { font-family: var(--serif); font-size: 12px; font-weight: 500; letter-spacing: 0.06em; color: #e7d6b6; white-space: nowrap; }
-.construction-state { flex: 0 0 auto; padding: 1px 4px; border: 1px solid rgba(236,221,191,0.14); border-radius: 2px; font-size: 6.5px; line-height: 1.5; letter-spacing: 0.03em; color: var(--muted); white-space: nowrap; }
-.construction-state.is-ready { border-color: rgba(127,174,145,0.45); color: #acd0b5; background: rgba(127,174,145,0.08); }
-.construction-state.is-warn { border-color: rgba(197,111,95,0.4); color: #d9a293; background: rgba(197,111,95,0.06); }
-.construction-cost { margin-left: auto; font-family: var(--mono); font-size: 6.8px; color: rgba(217,178,107,0.7); white-space: nowrap; }
-.construction-cost.is-short { color: #d39182; }
-.construction-site { margin: 3px 0 0; overflow: hidden; font-size: 8px; line-height: 1.45; color: #a7b3a8; white-space: nowrap; text-overflow: ellipsis; }
-.construction-form { display: flex; gap: 5px; margin-top: 6px; }
-.construction-form input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid rgba(217,178,107,0.18); border-radius: 3px; background: rgba(2,13,16,0.55); color: #eadbbd; font-size: 9px; outline: none; transition: 0.18s ease; }
-.construction-form input::placeholder { color: rgba(149,163,158,0.65); }
-.construction-form input:focus { border-color: rgba(217,178,107,0.52); box-shadow: 0 0 0 2px rgba(217,178,107,0.07); }
-.construction-form input:disabled { opacity: 0.5; }
-.construction-form button { flex: 0 0 auto; min-width: 62px; height: 28px; padding: 0 10px; border: 1px solid rgba(217,178,107,0.5); border-radius: 3px; color: #f0d7a2; background: linear-gradient(180deg, rgba(217,178,107,0.18), rgba(217,178,107,0.06)); font-size: 9px; letter-spacing: 0.08em; transition: 0.18s ease; }
-.construction-form button:hover:not(:disabled) { border-color: rgba(240,209,146,0.8); color: #fff1d2; background: rgba(217,178,107,0.2); }
-.construction-form button:disabled { opacity: 0.36; cursor: default; }
-.construction-hint { min-height: 12px; margin: 4px 0 0; font-size: 7.5px; line-height: 1.55; color: var(--muted-2); }
-.construction-hint.is-ready { color: #92b59d; }
-.construction-hint.is-warn { color: #d29a8b; }
-.construction-cities-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(236,221,191,0.08); }
-.construction-cities-head > span { font-size: 7.5px; letter-spacing: 0.12em; color: var(--muted-2); white-space: nowrap; }
-.construction-cities-head small { margin-left: 2px; font-family: var(--mono); font-size: 7px; letter-spacing: 0; color: rgba(217,178,107,0.68); }
-.construction-cities-head .construction-income { font-family: var(--sans); font-size: 6.5px; letter-spacing: 0; color: rgba(217,178,107,0.55); white-space: nowrap; }
-.construction-cities { display: flex; flex-wrap: wrap; gap: 4px; max-height: 52px; margin-top: 4px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(217,178,107,0.25) transparent; }
-.construction-city { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 22px; padding: 0 6px 0 5px; border: 1px solid rgba(236,221,191,0.1); border-radius: 3px; background: rgba(255,255,255,0.018); color: #d7ccb5; font-size: 8px; text-align: left; transition: 0.16s ease; }
-.construction-city:hover { border-color: rgba(217,178,107,0.4); background: rgba(217,178,107,0.08); color: #f0dcb1; }
-.construction-city-dot { flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--city-color, #d9b26b); box-shadow: 0 0 0 2px rgba(255,255,255,0.05); }
-.construction-city.is-capital .construction-city-dot { background: transparent; border: 1px solid var(--city-color, #d9b26b); }
-.construction-city-name { max-width: 112px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.construction-city-kind { flex: 0 0 auto; font-size: 6.3px; letter-spacing: 0.05em; color: var(--muted-2); }
-.construction-empty { padding: 3px 0; font-size: 7.5px; color: var(--muted-2); }
 
 .diplomacy-panel { position: fixed; z-index: 46; top: 128px; right: 32px; width: 360px; max-height: calc(100vh - 170px); display: flex; flex-direction: column; padding: 16px; border: 1px solid rgba(217,178,107,0.22); border-radius: 6px; background: rgba(5,19,23,0.97); box-shadow: 0 20px 55px rgba(0,0,0,0.5); backdrop-filter: blur(18px); }
 .diplomacy-panel.hidden { display: none; }
@@ -449,7 +408,6 @@ body.hud-hidden .panel-reveal { display: none !important; }
 .map-legend { position: fixed; z-index: 22; left: 32px; right: auto; bottom: 188px; display: flex; align-items: center; gap: 13px; padding: 7px 11px; border-radius: 6px; background: rgba(5,19,23,0.62); }
 .legend-item { display: flex; align-items: center; gap: 5px; font-size: 8px; color: var(--muted); letter-spacing: 0.04em; white-space: nowrap; }
 .legend-dot { width: 4px; height: 4px; border-radius: 50%; background: #e9d9b7; box-shadow: 0 0 0 2px rgba(233,217,183,0.15); }
-.legend-built-city { width: 7px; height: 7px; border-radius: 50%; border: 1px solid rgba(244,222,180,0.95); background: #d9b26b; box-shadow: 0 0 0 2px rgba(4,15,18,0.9), 0 0 0 3px rgba(217,178,107,0.4); }
 .legend-army { width: 8px; height: 8px; border: 1px solid #d9b26b; border-radius: 50%; background: rgba(217,178,107,0.16); }
 .legend-border { width: 13px; height: 5px; border-top: 1px solid rgba(244,229,197,0.72); border-bottom: 1px solid rgba(7,15,17,0.8); }
 .legend-river { width: 13px; height: 1px; background: rgba(126,188,194,0.72); box-shadow: 0 0 4px rgba(126,188,194,0.4); }
@@ -743,17 +701,6 @@ body.hud-hidden .help-overlay {
   .settings-btn svg { width: 15px; height: 15px; display: block; }
   .right-stack { top: 92px; right: 16px; width: 224px; max-height: calc(100dvh - 222px); }
   .my-armies-list { max-height: 40px; }
-  .construction-panel { padding: 10px 11px 9px; }
-  .construction-head h3 { font-size: 17px; }
-  .construction-head h3 span { display: none; }
-  .construction-project { gap: 6px; padding: 4px 6px; }
-  .construction-icon, .construction-site { display: none; }
-  .construction-form { margin-top: 4px; }
-  .construction-hint { margin-top: 3px; }
-  .construction-state { display: none; }
-  .construction-cost { font-size: 6.3px; }
-  .construction-cities-head .construction-income { display: none; }
-  .construction-city-name { max-width: 88px; }
   .tech-tree-panel { top: 92px; right: 16px; left: 16px; width: auto; max-height: calc(100vh - 120px); }
   .diplomacy-panel { top: 92px; right: 16px; left: 16px; width: auto; max-height: calc(100vh - 120px); }
   .resource-head small { display: none; }
@@ -792,7 +739,6 @@ body.hud-hidden .help-overlay {
   .hud-top-btn { width: 34px; min-width: 34px; padding: 0; }
   .hud-btn-label { display: none; }
   .right-stack { top: 132px; max-height: calc(100dvh - 262px); }
-  .construction-project { display: none; }
   .online-chip { max-width: 224px; }
   .mode-banner { top: auto; bottom: 232px; left: 12px; }
   .battle-result { top: auto; bottom: 168px; right: 12px; }

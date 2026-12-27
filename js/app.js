@@ -108,7 +108,6 @@ const ARMY_SPACING_KM = 200;
 const AI_SORTIE_RATIO = 0.34; // AI 一次最多让约三分之一的军团在外行动，其余默认驻守
 const CARGO_COST = { money: 1800, manpower: 1800 };
 const PASSENGER_COST = { money: 2200, manpower: 1500 };
-const CITY_COST = { money: 3000, manpower: 5000 };
 const RECORD_FRAME_MS = 1000;
 const MAX_RECORD_FRAMES = 600;
 const REPLAYS_KEY = 'ifhistory.replays.v1';
@@ -445,7 +444,6 @@ function rebuildCapitals() {
   }
   state.map.setCustomCities(state.cities);
   state.map.needsDraw = true;
-  renderConstructionPanel();
 }
 
 /* -------------------------------------------------- boot */
@@ -500,7 +498,6 @@ function boot() {
   cacheUI();
   bindMusic();
   bindResourceUI();
-  bindConstructionUI();
   bindMyArmies();
   bindDiplomacy();
   bindPanelHiding();
@@ -541,7 +538,7 @@ function cacheUI() {
     'loader', 'loader-bar', 'loader-status', 'app', 'world-map', 'settings-btn', 'help-btn',
     'connection-label', 'live-dot', 'era-kicker', 'era-title', 'era-years', 'era-en', 'era-sub',
     'saves-btn', 'music-btn', 'hud-top-btn', 'map-overlay', 'set-music', 'set-music-volume', 'out-music-volume',
-    'recorder-toggle', 'rec-dot', 'rec-toggle-label', 'recorder-panel', 'recorder-close', 'recorder-name', 'recorder-start', 'recorder-stop', 'recorder-status', 'recorder-list', 'replay-bar', 'replay-play', 'replay-seek', 'replay-time', 'replay-speed', 'replay-exit', 'resource-dock', 'res-money', 'res-manpower', 'res-ports', 'build-army-btn', 'build-port-btn', 'infra-btn', 'infra-panel', 'infra-close', 'infra-summary', 'infra-ports', 'route-from', 'route-to', 'route-build', 'infra-routes', 'construction-panel', 'construction-count', 'construction-state', 'construction-site', 'construction-cost', 'construction-name', 'construction-build-city', 'construction-hint', 'construction-city-count', 'construction-cities', 'card-battle', 'card-3d', 'card-play-stage', 'card-play-card', 'card-enemy-hand', 'card-title', 'card-close', 'card-terrain', 'card-player-name', 'card-player-stats', 'card-enemy-name', 'card-enemy-stats', 'card-log', 'card-hand', 'card-energy', 'card-turn', 'card-end', 'card-dice', 'card-dice-result', 'tech-tree-btn', 'resource-hide', 'resource-reveal', 'hint-hide', 'hint-reveal', 'my-armies-count', 'my-armies-list', 'army-rename', 'army-rename-input', 'army-rename-save', 'army-rename-cancel', 'build-unit', 'build-unit-cost', 'unit-detail-toggle', 'unit-detail-arrow', 'unit-detail', 'diplomacy-btn', 'diplomacy-panel', 'diplomacy-close', 'diplomacy-summary', 'diplomacy-allies', 'diplomacy-list',
+    'recorder-toggle', 'rec-dot', 'rec-toggle-label', 'recorder-panel', 'recorder-close', 'recorder-name', 'recorder-start', 'recorder-stop', 'recorder-status', 'recorder-list', 'replay-bar', 'replay-play', 'replay-seek', 'replay-time', 'replay-speed', 'replay-exit', 'resource-dock', 'res-money', 'res-manpower', 'res-ports', 'build-army-btn', 'build-port-btn', 'infra-btn', 'infra-panel', 'infra-close', 'infra-summary', 'infra-ports', 'route-from', 'route-to', 'route-build', 'infra-routes', 'card-battle', 'card-3d', 'card-play-stage', 'card-play-card', 'card-enemy-hand', 'card-title', 'card-close', 'card-terrain', 'card-player-name', 'card-player-stats', 'card-enemy-name', 'card-enemy-stats', 'card-log', 'card-hand', 'card-energy', 'card-turn', 'card-end', 'card-dice', 'card-dice-result', 'tech-tree-btn', 'resource-hide', 'resource-reveal', 'hint-hide', 'hint-reveal', 'my-armies-count', 'my-armies-list', 'army-rename', 'army-rename-input', 'army-rename-save', 'army-rename-cancel', 'build-unit', 'build-unit-cost', 'unit-detail-toggle', 'unit-detail-arrow', 'unit-detail', 'diplomacy-btn', 'diplomacy-panel', 'diplomacy-close', 'diplomacy-summary', 'diplomacy-allies', 'diplomacy-list',
     'tech-tree-panel', 'tech-tree-close', 'tech-summary', 'tech-nodes', 'save-name', 'save-new', 'save-empty', 'save-list', 'save-count',
     'chronicle', 'chronicle-hide', 'chronicle-reveal', 'army-hide', 'army-reveal',
     'hide-hud', 'hud-restore', 'enter-immersive',
@@ -1483,7 +1480,7 @@ function handleCityClick(city, name) {
   }
 
   if (city && !Array.isArray(city.names)) {
-    toast((city.name || '营建城市') + ' · ' + (city.owner ? eraPolityName(city.owner, state.currentYear) + ' · ' : '') + '营建城市 · +8 金 / +40 人力每秒', '', 2800);
+    toast((city.name || '城市') + ' · ' + (city.owner ? eraPolityName(city.owner, state.currentYear) + ' · ' : '') + '城市 · +8 金 / +40 人力每秒', '', 2800);
     state.map.flyTo(city.lon, city.lat, Math.max(2.15, state.map.zoom), 780);
     state.map.addEffect({ kind: 'ping', lon: city.lon, lat: city.lat, color: city.color || '#d9b26b', dur: 2000 });
     return;
@@ -1514,7 +1511,6 @@ function selectArmy(army) {
   state.map.commandAllowed = army ? canCommand(army) : true;
   state.map.needsDraw = true;
   renderMyArmies(true);
-  renderConstructionPanel();
   if (army) {
     ui['hint-panel'].classList.add('hidden');
     renderArmyPanel();
@@ -1545,7 +1541,6 @@ function clearSelectionUI() {
   ui['hint-panel'].classList.remove('hidden');
   ui['mode-banner'].classList.add('hidden');
   applyPanelState();
-  renderConstructionPanel();
   scrollSidebarToTop();
 }
 
@@ -2397,83 +2392,6 @@ function removeFort(army) {
   state.map.needsDraw = true;
 }
 
-function cityBuildStatus(army) {
-  const faction = activeFaction();
-  if (!faction) {
-    return { ok: false, badge: '尚未执掌', tone: 'warn', site: '尚未执掌任何国家', hint: '请先选择或接管一个国家。' };
-  }
-  if (state.warMode) {
-    return { ok: false, badge: '战时停建', tone: 'warn', site: '当前为战时状态', hint: '切换回「建设」模式后再营建城市。' };
-  }
-  if (!army) {
-    return { ok: false, badge: '待选军团', tone: '', site: '先选中一支己方陆军，在控制区内选址', hint: '在「我的军队」点「控制」即可选择军团。' };
-  }
-  if (army.faction !== faction || !canCommand(army)) {
-    return { ok: false, badge: '不可建城', tone: 'warn', site: '当前选中的军团不归你指挥', hint: '请选择己方军团后再营建城市。' };
-  }
-  if (army.naval) {
-    return { ok: false, badge: '不可建城', tone: 'warn', site: '海军不能营建城市', hint: '请改选一支己方陆军。' };
-  }
-  if (!isLandAt(army.lon, army.lat)) {
-    return { ok: false, badge: '不可建城', tone: 'warn', site: '当前军团不在陆地上', hint: '城市只能营建在陆地上。' };
-  }
-  if (army.march) {
-    return { ok: false, badge: '不可建城', tone: 'warn', site: '当前军团正在行军', hint: '请先停止行军，再在所在地营建城市。' };
-  }
-  if (!pointInOwnControl(army.faction, army.lon, army.lat)) {
-    return { ok: false, badge: '不可建城', tone: 'warn', site: '当前军团不在己方控制区内', hint: '请将陆军调回己方控制区后再建城。' };
-  }
-  const eco = ensureEconomy(army.faction);
-  const moneyShort = Math.max(0, Math.ceil(CITY_COST.money - (Number(eco && eco.money) || 0)));
-  const manpowerShort = Math.max(0, Math.ceil(CITY_COST.manpower - (Number(eco && eco.manpower) || 0)));
-  if (moneyShort > 0 || manpowerShort > 0) {
-    const parts = [];
-    if (moneyShort > 0) parts.push(nf.format(moneyShort) + ' 金');
-    if (manpowerShort > 0) parts.push(nf.format(manpowerShort) + ' 人力');
-    return { ok: false, badge: '资源不足', tone: 'warn', site: '将建于「' + army.shortTitle + '」所在位置', hint: '还差 ' + parts.join(' · ') + '。' };
-  }
-  return { ok: true, badge: '可建城', tone: 'ready', site: '将建于「' + army.shortTitle + '」所在位置', hint: '建成后将立即标绘在地图上。' };
-}
-
-function buildCity(army, requestedName) {
-  const status = cityBuildStatus(army);
-  if (!status.ok) {
-    toast(status.hint || status.site, status.tone === 'warn' ? 'war' : '', 3000);
-    return null;
-  }
-  const eco = ensureEconomy(army.faction);
-  if (!eco) return null;
-  const builtCount = state.cities.filter((c) => c.owner === army.faction && !c.capital).length + 1;
-  let cityName = eraPolityName(army.faction, state.currentYear) + '新城' + (builtCount > 1 ? builtCount : '');
-  if (typeof requestedName === 'string') {
-    const typed = requestedName.trim().slice(0, 24);
-    if (typed) cityName = typed;
-  } else {
-    try {
-      const input = window.prompt('给新城起个名字（留空则用默认名）：', cityName);
-      if (input && input.trim()) cityName = input.trim().slice(0, 24);
-    } catch (e) {}
-  }
-  eco.money -= CITY_COST.money;
-  eco.manpower -= CITY_COST.manpower;
-  const city = {
-    id: 'city-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 999),
-    owner: army.faction, name: cityName,
-    lon: army.lon, lat: army.lat, level: 1, color: army.color
-  };
-  state.cities.push(city);
-  state.map.setCustomCities(state.cities);
-  state.map.flyTo(city.lon, city.lat, Math.max(2.15, state.map.zoom), 820);
-  state.map.addEffect({ kind: 'ping', lon: city.lon, lat: city.lat, color: city.color || '#f0d192', dur: 2400 });
-  state.map.needsDraw = true;
-  if (ui['construction-name']) ui['construction-name'].value = '';
-  addEvent(army.shortTitle + ' 在 ' + coordText(army.lon, army.lat) + ' 建立 ' + city.name);
-  toast(city.name + ' 已建成，并标绘在地图上。', 'good', 3200);
-  updateResourceUI();
-  if (!ui['infra-panel'].classList.contains('hidden')) renderInfra();
-  return city;
-}
-
 function renderInfra() {
   if (!ui['infra-panel']) return;
   const faction = activeFaction();
@@ -2495,82 +2413,6 @@ function renderInfra() {
     const prev = to.value;
     to.innerHTML = groups.map((g) => '<option value="' + esc(g.subject) + '">' + esc(eraPolityName(g.subject, state.currentYear)) + '</option>').join('');
     if (prev && groups.some((g) => g.subject === prev)) to.value = prev;
-  }
-}
-
-let constructionCitiesSig = '';
-
-function renderConstructionPanel() {
-  if (!ui['construction-panel']) return;
-  const faction = activeFaction();
-  const cities = (Array.isArray(state.cities) ? state.cities : [])
-    .filter((c) => c && c.owner === faction)
-    .slice()
-    .sort((a, b) => Number(!!b.capital) - Number(!!a.capital));
-  if (ui['construction-count']) ui['construction-count'].textContent = cities.length + ' 座城市';
-  if (ui['construction-city-count']) ui['construction-city-count'].textContent = String(cities.length);
-  const status = cityBuildStatus(state.selectedArmy);
-  if (ui['construction-state']) {
-    ui['construction-state'].textContent = status.badge;
-    ui['construction-state'].className = 'construction-state' + (status.tone ? ' is-' + status.tone : '');
-  }
-  if (ui['construction-site']) ui['construction-site'].textContent = status.site;
-  if (ui['construction-hint']) {
-    ui['construction-hint'].textContent = status.hint;
-    ui['construction-hint'].className = 'construction-hint' + (status.tone ? ' is-' + status.tone : '');
-    ui['construction-hint'].title = status.hint;
-  }
-  if (ui['construction-cost']) ui['construction-cost'].classList.toggle('is-short', status.badge === '资源不足');
-  if (ui['construction-build-city']) {
-    ui['construction-build-city'].disabled = !status.ok;
-    ui['construction-build-city'].title = status.ok ? '在所选军团位置营建城市' : status.hint;
-  }
-  if (ui['construction-name']) ui['construction-name'].disabled = !faction || !!state.warMode;
-  const list = ui['construction-cities'];
-  if (!list) return;
-  const signature = String(faction || '') + '|' + cities.map((c) => [c.id, c.name, c.capital ? '1' : '0', c.color || ''].join(':')).join('|');
-  if (signature === constructionCitiesSig) return;
-  constructionCitiesSig = signature;
-  list.innerHTML = cities.map((c) => {
-    const name = c.name || '新城';
-    return '<button type="button" class="construction-city' + (c.capital ? ' is-capital' : '') + '" data-construction-city="' + esc(c.id) + '" title="在地图上定位 ' + esc(name) + '" style="--city-color:' + esc(c.color || '#d9b26b') + '">' +
-      '<span class="construction-city-dot"></span>' +
-      '<span class="construction-city-name">' + esc(name) + '</span>' +
-      '<span class="construction-city-kind">' + (c.capital ? '都城' : '新城') + '</span>' +
-      '</button>';
-  }).join('') || '<div class="construction-empty">尚未营建城市</div>';
-}
-
-function locateConstructionCity(city) {
-  if (!city || !state.map) return;
-  if (state.selectedArmy) clearSelection(true);
-  state.map.flyTo(city.lon, city.lat, Math.max(2.15, state.map.zoom), 820);
-  state.map.addEffect({ kind: 'ping', lon: city.lon, lat: city.lat, color: city.color || '#d9b26b', dur: 2200 });
-  toast((city.name || '城市') + (city.capital ? ' · 都城' : ' · 营建城市'), '', 1800);
-}
-
-function bindConstructionUI() {
-  const button = ui['construction-build-city'];
-  const input = ui['construction-name'];
-  if (button) {
-    button.addEventListener('click', () => {
-      buildCity(state.selectedArmy, input ? input.value : '');
-    });
-  }
-  if (input) {
-    input.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      buildCity(state.selectedArmy, input.value);
-    });
-  }
-  if (ui['construction-cities']) {
-    ui['construction-cities'].addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-construction-city]');
-      if (!btn) return;
-      const city = state.cities.find((c) => c.id === btn.dataset.constructionCity);
-      if (city) locateConstructionCity(city);
-    });
   }
 }
 
@@ -3299,7 +3141,7 @@ function handleHover(hit) {
     } else {
       const builtBy = hit.city && hit.city.owner ? eraPolityName(hit.city.owner, state.currentYear) + ' · ' : '';
       const mine = !!(hit.city && hit.city.owner && hit.city.owner === activeFaction());
-      html = '<b>' + esc(hit.name || '营建城市') + '</b><span>' + esc(builtBy) + (mine ? '我方营建城市' : '营建城市') + ' · +8 金 / +40 人力每秒</span>';
+      html = '<b>' + esc(hit.name || '城市') + '</b><span>' + esc(builtBy) + (mine ? '我方城市' : '城市') + ' · +8 金 / +40 人力每秒</span>';
     }
   }
   ui['map-tooltip'].innerHTML = html;
@@ -3914,7 +3756,6 @@ function updateResourceUI() {
   ui['res-ports'].textContent = String(state.ports.filter((p) => p.owner === faction).length);
   if (ui['mode-switch']) updateModeSwitchUI();
   renderMyArmies();
-  renderConstructionPanel();
   if (state.initialized) checkWarSpoils();
 }
 
@@ -4090,7 +3931,6 @@ function setGameMode(mode, silent) {
   if (!want && state.claimMode) setClaimMode(false);
   if (!silent) toast(want ? '进入战时状态 · 军队模式' : '回到建设界面 · 军队已隐藏（仅国力栏显示）', '', 2400);
   renderMyArmies(true);
-  renderConstructionPanel();
   return true;
 }
 
@@ -5345,7 +5185,6 @@ function applyPanelState() {
   ui['army-reveal'].setAttribute('aria-expanded', String(hasArmy && armyHidden));
   const resourceHidden = !!state.panelHidden.resource;
   ui['resource-dock'].classList.toggle('panel-collapsed', resourceHidden);
-  if (ui['construction-panel']) ui['construction-panel'].classList.toggle('panel-collapsed', resourceHidden);
   ui['resource-reveal'].classList.toggle('hidden', !resourceHidden);
   ui['resource-hide'].setAttribute('aria-expanded', String(!resourceHidden));
   ui['resource-reveal'].setAttribute('aria-expanded', String(resourceHidden));
