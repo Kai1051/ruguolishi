@@ -118,7 +118,6 @@
         <div class="resource-head"><span>国力</span><small>+100 金 · +1,000 人力 / 秒</small><button class="panel-hide" id="resource-hide" title="隐藏国力栏" aria-label="隐藏国力栏" aria-controls="resource-dock" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20L20 4"/></svg></button></div>
         <div class="resource-row"><span>金钱</span><b id="res-money">5,000</b></div>
         <div class="resource-row"><span>人力</span><b id="res-manpower">20,000</b></div>
-        <div class="resource-row"><span>政治力量</span><b id="res-politics">100</b></div>
         <div class="resource-row"><span>港口</span><b id="res-ports">0</b></div>
         <div class="resource-actions"><button id="build-army-btn">建军</button><button id="build-port-btn">建港</button><button id="infra-btn">设施</button><button id="tech-tree-btn">科技树</button><button id="diplomacy-btn">外交</button></div>
         <div class="unit-picker">
@@ -190,11 +189,6 @@
     <aside class="diplomacy-panel hidden" id="diplomacy-panel" aria-hidden="true">
       <div class="tech-head"><div><span class="panel-topline">外交</span><h3>同盟与关系</h3></div><button class="drawer-close" id="diplomacy-close" aria-label="关闭外交">×</button></div>
       <div class="diplomacy-summary" id="diplomacy-summary">—</div>
-      <div class="war-target-row" id="war-target-row">
-        <label for="war-target">宣战对象</label>
-        <select id="war-target"><option value="">— 选择要宣战的国家 —</option></select>
-        <button id="war-declare-btn">宣战</button>
-      </div>
       <div class="war-spoils hidden" id="war-spoils"></div>
       <div class="diplomacy-allies" id="diplomacy-allies"></div>
       <div class="diplomacy-list" id="diplomacy-list"></div>
@@ -503,7 +497,7 @@
         </div>
         <h3>历史没有如果，<br>所以我们做了一张。</h3>
         <p>「如果历史」是一颗可以改写历史的三维地球。拖动时间轴，观察政权、国界与名城如何流转；旋转地球、选中军团，向任意方向发出行军命令，让另一种可能发生。</p>
-        <p class="microcopy" id="version-1-1">版本 1.1 · 政治力量与宣战 / 建设与战时 / 城市与空军</p>
+        <p class="microcopy" id="version-1-1">版本 1.1 · 建设与战时 / 城市与空军 / 卡牌掷骰</p>
         <div class="about-grid">
           <div><b>01</b><span>边界数据</span><p>Historical Basemaps · André Ourednik（GPL-3.0）</p></div>
           <div><b>02</b><span>地形底图</span><p>NASA Blue Marble / WebGL Earth 地形纹理</p></div>

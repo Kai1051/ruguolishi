@@ -951,20 +951,11 @@ body.command-mode .timeline-dock, body.command-mode .timeline-reveal { display: 
 .mode-switch button.active { color: #1a1306; background: linear-gradient(135deg, #f0d192, #c99c50); font-weight: 600; }
 .mode-switch button[data-gamemode="war"].active { color: #fff0e0; background: linear-gradient(135deg, #b4483a, #7c2d24); }
 .mode-switch button:disabled { opacity: 0.35; cursor: default; }
-.resource-row b#res-politics { color: #e9d8a6; }
 
 /* 1.1 外交 · 宣战 */
 .diplomacy-actions { display: flex; gap: 4px; flex-shrink: 0; }
-.diplomacy-row .war-flag { font-size: 8px; color: #e2705d; font-style: normal; margin-left: 4px; }
-.diplomacy-row button[data-war-faction] { color: #e8c6b8; }
-.diplomacy-row button[data-war-faction].atwar { color: #f0b6a8; border-color: rgba(226,112,93,0.5); }
 
 /* 宣战对象选择 */
-.war-target-row { display: flex; align-items: center; gap: 6px; margin: 6px 0 8px; }
-.war-target-row label { font-size: 9px; color: var(--muted-2); white-space: nowrap; }
-.war-target-row select { flex: 1; min-width: 0; padding: 4px 6px; font-size: 9px; color: #e8dcc0; background: rgba(8,24,27,0.9); border: 1px solid rgba(217,178,107,0.28); border-radius: 3px; }
-.war-target-row button { padding: 4px 10px; font-size: 9.5px; color: #f0d4c4; border: 1px solid rgba(226,112,93,0.5); border-radius: 3px; white-space: nowrap; }
-.war-target-row button:disabled { opacity: 0.35; cursor: default; }
 
 /* 战后处置：并入版图 / 战争赔款 */
 .war-spoils { margin: 6px 0 8px; padding: 6px 8px; border: 1px solid rgba(217,178,107,0.35); border-radius: 5px; background: rgba(217,178,107,0.07); }

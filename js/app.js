@@ -343,7 +343,7 @@ const state = {
   renameArmyId: null,
   unitDetailOpen: false,
   alliances: new Set(),
-  wars: new Set(),
+  defeatedFactions: new Set(),
   warMode: false,
   warSettlements: {},
   buildUnitId: null,
@@ -548,7 +548,7 @@ function cacheUI() {
     'army-title', 'army-badge', 'army-troops', 'army-morale', 'army-status', 'army-morale-bar', 'army-supply', 'army-supply-text', 'army-tech', 'army-tech-name', 'army-tech-points', 'army-tech-research',
     'army-order', 'army-lock', 'army-focus', 'army-stop', 'army-claim', 'army-ambush', 'army-explore', 'army-fort', 'army-fort-remove', 'army-card', 'army-colony', 'army-develop', 'army-takeover', 'army-recruit', 'army-cancel', 'hint-panel',
     'command-toggle', 'command-dock', 'command-exit', 'command-cards', 'command-filters', 'command-orders', 'command-selected', 'command-cancel-order',
-    'mode-switch', 'res-politics', 'war-target', 'war-declare-btn', 'war-spoils',
+    'mode-switch', 'war-spoils',
     'online-chip', 'online-text', 'online-sub', 'coords', 'coord-text', 'zoom-text',
     'zoom-in', 'zoom-out', 'reset-view', 'mode-banner', 'mode-text', 'mode-exit',
     'battle-result', 'battle-result-title', 'battle-result-text', 'battle-result-close',
@@ -1464,7 +1464,7 @@ function handleCityClick(city, name) {
     const owner = city.owner;
     if (owner && (!mine || owner !== mine)) {
       // 建设模式下点击别国首都 → 接管该国
-      if (state.warMode) { toast('战时状态不能接管国家：先在外交里停战回建设模式，再点别国首都。', 'war', 3200); return; }
+      if (state.warMode) { toast('战时状态不能接管国家：先切回建设模式，再点别国首都。', 'war', 3200); return; }
       if (state.room) { toast('联机房间中的国家由认领决定。', 'war', 2600); return; }
       const targetName = eraPolityName(owner, state.currentYear);
       if (typeof window.confirm === 'function' && !window.confirm('确定接管 ' + targetName + ' 吗？当前国家会交给 AI。')) return;
@@ -2071,12 +2071,6 @@ function handleClaimLine(points) {
     toast('这里是盟国 ' + cnName(fromFaction) + ' 的领土，先解盟才能占。', 'war', 3400);
     return;
   }
-  if (fromFaction && fromFaction !== faction && !areAtWar(faction, fromFaction)) {
-    punishUndeclaredAttack(faction, fromFaction, at);
-    toast('未宣战不能占领 ' + cnName(fromFaction) + ' 的领土：先在「外交」里宣战。', 'war', 3400);
-    return;
-  }
-
   eco.money -= CLAIM_COST_MONEY;
   eco.manpower -= CLAIM_COST_MANPOWER;
   const areaKm = Math.round(usedKm2);
@@ -3137,7 +3131,7 @@ function handleHover(hit) {
       html = '<b>' + esc(hit.name) + '</b><span>' + esc(hit.city.names[hit.city.names.length - 1][3] || '') + ' · ' + formatYear(state.currentYear, true) + '</span>';
     } else if (hit.city && hit.city.capital) {
       const isMine = hit.city.owner === activeFaction();
-      html = '<b>' + esc(hit.name) + '</b><span>' + esc(eraPolityName(hit.city.owner, state.currentYear)) + ' 都城 · ' + (isMine ? '我国都城' : (state.warMode ? '交战中' : '点击可接管该国')) + '</span>';
+      html = '<b>' + esc(hit.name) + '</b><span>' + esc(eraPolityName(hit.city.owner, state.currentYear)) + ' 都城 · ' + (isMine ? '我国都城' : (state.warMode ? '战时不能接管' : '点击可接管该国')) + '</span>';
     } else {
       const builtBy = hit.city && hit.city.owner ? eraPolityName(hit.city.owner, state.currentYear) + ' · ' : '';
       const mine = !!(hit.city && hit.city.owner && hit.city.owner === activeFaction());
@@ -3531,13 +3525,8 @@ function handleArmyArrive(army) {
     .map((a) => ({ a, d: getDistanceKm(at, [a.lon, a.lat]) }))
     .filter((x) => x.d < COMBAT_RANGE_KM)
     .sort((a, b) => a.d - b.d);
-  const warEnemies = enemies.filter((x) => areAtWar(army.faction, x.a.faction));
-  if (enemies.length && !warEnemies.length) {
-    // 未宣战就接敌：扣政治力量，并引来其他国家的小拨志愿军增援对方
-    punishUndeclaredAttack(army.faction, enemies[0].a.faction, at);
-  }
-  if (warEnemies.length) {
-    beginCombatContact(army, warEnemies[0].a);
+  if (enemies.length) {
+    beginCombatContact(army, enemies[0].a);
     refreshArmyPanel();
   } else {
     const aiArrival = !isHumanFaction(army.faction);
@@ -3736,10 +3725,9 @@ function ensureEconomy(faction) {
   if (!faction || isRebelFaction(faction)) return null;
   if (!state.economy) state.economy = new Map();
   if (!state.economy.has(faction)) {
-    state.economy.set(faction, { money: INITIAL_MONEY, manpower: INITIAL_MANPOWER, politics: INITIAL_POLITICS });
+    state.economy.set(faction, { money: INITIAL_MONEY, manpower: INITIAL_MANPOWER });
   }
   const eco = state.economy.get(faction);
-  if (!Number.isFinite(Number(eco.politics))) eco.politics = INITIAL_POLITICS;
   return eco;
 }
 
@@ -3749,7 +3737,6 @@ function updateResourceUI() {
   const eco = ensureEconomy(faction);
   ui['res-money'].textContent = eco ? nf.format(Math.floor(eco.money)) : '—';
   ui['res-manpower'].textContent = eco ? nf.format(Math.floor(eco.manpower)) : '—';
-  if (ui['res-politics']) ui['res-politics'].textContent = eco ? nf.format(Math.floor(eco.politics || 0)) : '—';
   ui['build-army-btn'].disabled = !eco;
   ui['build-port-btn'].disabled = !eco;
   ui['tech-tree-btn'].disabled = !eco;
@@ -3786,7 +3773,6 @@ function economyTick() {
     if (!eco) continue;
     eco.money += INCOME_MONEY * seconds;
     eco.manpower += INCOME_MANPOWER * seconds;
-    eco.politics = (Number(eco.politics) || 0) + INCOME_POLITICS * seconds;
     for (const city of state.cities) {
       if (!city || city.owner !== faction) continue;
       eco.money += 8 * seconds;
@@ -3863,10 +3849,6 @@ function techTick() {
 }
 
 const MAX_ALLIANCES = 3;
-const INITIAL_POLITICS = 120;
-const INCOME_POLITICS = 0.75;
-const WAR_DECLARE_COST = 200;
-const UNDECLARED_ATTACK_PENALTY = 15;
 
 function allianceKey(a, b) {
   return [String(a), String(b)].sort().join('||');
@@ -3884,44 +3866,19 @@ function allianceCount(faction) {
   return n;
 }
 
-/* -------------------------------------------------- 1.1 政治力量 · 宣战 / 战时状态 / 建设模式 */
+/* -------------------------------------------------- 1.1 战时状态 / 建设模式 */
 function warKey(a, b) { return [String(a), String(b)].sort().join('||'); }
-
-function areAtWar(a, b) {
-  if (!a || !b || a === b) return false;
-  if (a === 'Rebels' || b === 'Rebels') return true;
-  if (areAllied(a, b)) return false;
-  return state.wars.has(warKey(a, b));
-}
-
-function warsOf(faction) {
-  const out = [];
-  for (const key of state.wars) {
-    const p = key.split('||');
-    if (p.includes(faction)) out.push(p[0] === faction ? p[1] : p[0]);
-  }
-  return out;
-}
-
-function playerAtWar() {
-  const f = activeFaction();
-  return !!f && warsOf(f).length > 0;
-}
 
 function updateModeSwitchUI() {
   const war = !!state.warMode;
   document.querySelectorAll('#mode-switch [data-gamemode]').forEach((b) => {
     b.classList.toggle('active', (b.dataset.gamemode === 'war') === war);
-    if (b.dataset.gamemode === 'war') b.disabled = !playerAtWar();
+    b.disabled = false;
   });
 }
 
 function setGameMode(mode, silent) {
   const want = mode === 'war';
-  if (want && !playerAtWar()) {
-    if (!silent) toast('尚未与任何国家宣战：先在「外交」里对某国宣战才能进入战时状态。', 'war', 3400);
-    return false;
-  }
   state.warMode = want;
   document.body.classList.toggle('war-mode', want);
   document.body.classList.toggle('build-mode', !want);
@@ -3932,91 +3889,6 @@ function setGameMode(mode, silent) {
   if (!silent) toast(want ? '进入战时状态 · 军队模式' : '回到建设界面 · 军队已隐藏（仅国力栏显示）', '', 2400);
   renderMyArmies(true);
   return true;
-}
-
-function declareWar(a, b) {
-  if (!a || !b || a === b || areAllied(a, b)) return false;
-  const key = warKey(a, b);
-  if (state.wars.has(key)) return false;
-  state.wars.add(key);
-  addEvent(eraPolityName(a, state.currentYear) + ' 向 ' + eraPolityName(b, state.currentYear) + ' 宣战！');
-  worldBroadcast(eraPolityName(a, state.currentYear) + ' 向 ' + eraPolityName(b, state.currentYear) + ' 宣战', 'war');
-  const mine = activeFaction();
-  if (mine === a || mine === b) setGameMode('war', true);
-  updateModeSwitchUI();
-  renderDiplomacy();
-  return true;
-}
-
-function makePeace(a, b) {
-  if (!a || !b) return;
-  const key = warKey(a, b);
-  if (!state.wars.has(key)) return;
-  state.wars.delete(key);
-  addEvent(eraPolityName(a, state.currentYear) + ' 与 ' + eraPolityName(b, state.currentYear) + ' 停战');
-  if (activeFaction() === a || activeFaction() === b) {
-    if (!playerAtWar()) setGameMode('build', true);
-  }
-  updateModeSwitchUI();
-  renderDiplomacy();
-}
-
-function toggleWar(faction) {
-  const self = activeFaction();
-  if (!self || !faction || self === faction || isRebelFaction(faction)) return;
-  if (areAtWar(self, faction)) {
-    makePeace(self, faction);
-    toast('已与 ' + eraPolityName(faction, state.currentYear) + ' 停战。', '', 2600);
-    return;
-  }
-  const eco = ensureEconomy(self);
-  if (!eco || (Number(eco.politics) || 0) < WAR_DECLARE_COST) {
-    toast('宣战需要 ' + nf.format(WAR_DECLARE_COST) + ' 政治力量（当前 ' + nf.format(Math.floor(eco ? eco.politics || 0 : 0)) + '）。', 'war', 3200);
-    return;
-  }
-  eco.politics -= WAR_DECLARE_COST;
-  declareWar(self, faction);
-  toast('已向 ' + eraPolityName(faction, state.currentYear) + ' 宣战 · 进入战时状态 / 军队模式', 'war', 3200);
-  updateResourceUI();
-}
-
-// 未宣战就进攻：扣政治力量，并引来其他国家的小拨增援
-function punishUndeclaredAttack(attackerFaction, targetFaction, at) {
-  if (!attackerFaction || !targetFaction || attackerFaction === targetFaction) return;
-  if (areAtWar(attackerFaction, targetFaction)) return;
-  const eco = ensureEconomy(attackerFaction);
-  if (eco) eco.politics = Math.max(0, (Number(eco.politics) || 0) - UNDECLARED_ATTACK_PENALTY);
-  addEvent('未宣战而进攻 ' + eraPolityName(targetFaction, state.currentYear) + '：政治力量 -' + UNDECLARED_ATTACK_PENALTY + '，各国志愿军驰援');
-  if (isHumanFaction(attackerFaction)) toast('未宣战就进攻！政治力量 -' + UNDECLARED_ATTACK_PENALTY + '，其他国家派出志愿军增援 ' + eraPolityName(targetFaction, state.currentYear), 'war', 3600);
-  updateResourceUI();
-  spawnVolunteerReinforcement(targetFaction, at, attackerFaction);
-}
-
-function spawnVolunteerReinforcement(defenderFaction, at, attackerFaction) {
-  if (!at || !defenderFaction) return;
-  const others = [...new Set(state.armies.map((a) => a.faction))].filter((f) => f !== defenderFaction && f !== attackerFaction && !isRebelFaction(f));
-  if (!others.length) return;
-  const donor = others[Math.floor(Math.random() * others.length)];
-  let lon = at[0] + (Math.random() - 0.5) * 3;
-  let lat = clamp(at[1] + (Math.random() - 0.5) * 3, -70, 78);
-  lon = ((lon + 180) % 360 + 360) % 360 - 180;
-  if (!isLandAt(lon, lat)) { const land = nearestLandPoint(lon, lat); if (!land) return; lon = land[0]; lat = land[1]; }
-  const troops = 12000 + Math.floor(Math.random() * 12000);
-  const unit = unitsForYear(state.currentYear).filter((u) => !u.naval && !u.air)[Math.floor(Math.random() * 3)] || unitsForYear(state.currentYear)[0];
-  const id = 'army-volunteer-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 9999);
-  state.armies.push({
-    id: id, faction: defenderFaction, factionCn: eraPolityName(defenderFaction, state.currentYear),
-    title: '志愿军 · ' + eraPolityName(donor, state.currentYear) + '志愿军', shortTitle: '志愿军',
-    color: eraColor(defenderFaction, state.snapshotYear || state.currentYear),
-    lon: lon, lat: lat, home: [lon, lat], troops: troops, maxTroops: troops,
-    unit: unit.id, unitName: unit.name, attack: unit.attack, defense: unit.defense, speed: unit.speed, weight: unit.weight,
-    naval: false, morale: 90, status: '驻守', march: null, ordinal: 0, armyCount: 1, subjectArea: 0, year: state.snapshotYear, index: state.armies.length,
-    volunteer: true
-  });
-  state.map.setArmies(state.armies);
-  addEvent('各国志愿军驰援 ' + eraPolityName(defenderFaction, state.currentYear) + '：' + num(troops) + ' 人');
-  renderMyArmies(true);
-  return troops;
 }
 
 /* -------------------------------------------------- 战后处置：并入版图 / 战争赔款 */
@@ -4054,6 +3926,13 @@ function factionFullyConquered(f, byFaction) {
   return total > 0;
 }
 
+function noteDefeatedFaction(faction) {
+  if (!faction) return;
+  if (!(state.defeatedFactions instanceof Set)) state.defeatedFactions = new Set();
+  if (state.armies.some((a) => a.faction === faction)) return;
+  state.defeatedFactions.add(faction);
+}
+
 function warSpoilCandidates() {
   const mine = activeFaction();
   if (!mine) return [];
@@ -4067,13 +3946,15 @@ function warSpoilCandidates() {
   for (const f of all) {
     if (!f || f === mine || isRebelFaction(f) || areAllied(mine, f)) continue;
     const key = warKey(mine, f);
-    const st = state.warSettlements && state.warSettlements[key];
-    if (!areAtWar(mine, f) && !st) continue;
-    const settled = warSettlement(key);
-    if (settled.annexed && settled.reparations) continue;
+    const record = state.warSettlements && state.warSettlements[key];
+    if (record && record.annexed && record.reparations) continue;
+    const settledSome = !!(record && (record.annexed || record.reparations));
     const armies = state.armies.filter((a) => a.faction === f).length;
+    const defeated = armies === 0 && !!(state.defeatedFactions && state.defeatedFactions.has(f));
     const conquered = armies === 0 ? false : factionFullyConquered(f, mine);
-    if (armies === 0 || conquered) out.push({ faction: f, name: eraPolityName(f, state.currentYear), armies: armies, conquered: conquered, st: settled });
+    if (!settledSome && !defeated && !conquered) continue;
+    const settled = warSettlement(key);
+    out.push({ faction: f, name: eraPolityName(f, state.currentYear), armies: armies, conquered: conquered, st: settled });
   }
   return out;
 }
@@ -4126,8 +4007,6 @@ function annexDefeatedFaction(faction) {
 
   const nameMine = eraPolityName(mine, state.currentYear);
   const nameFoe = eraPolityName(faction, state.currentYear);
-  state.wars.delete(key);
-  if (!playerAtWar()) setGameMode('build', true);
   updateModeSwitchUI();
   addEvent(nameMine + ' 吞并 ' + nameFoe + '，其领土并入版图');
   worldBroadcast(nameMine + ' 吞并了 ' + nameFoe, 'win');
@@ -4210,8 +4089,7 @@ function renderDiplomacy() {
   }
   const list = Array.from(groups.values()).sort((a, b) => a.distance - b.distance || b.troops - a.troops);
   const allies = allianceCount(faction);
-  const _ecoNow = ensureEconomy(faction);
-  ui['diplomacy-summary'].textContent = eraPolityName(faction, state.currentYear) + ' · 盟友 ' + allies + ' / ' + MAX_ALLIANCES + ' · 政治力量 ' + nf.format(Math.floor(_ecoNow ? _ecoNow.politics || 0 : 0)) + '（宣战 ' + WAR_DECLARE_COST + '）· 默认不交战，宣战后才能占领';
+  ui['diplomacy-summary'].textContent = eraPolityName(faction, state.currentYear) + ' · 盟友 ' + allies + ' / ' + MAX_ALLIANCES + ' · 结盟的国家不会互相交战';
   const allyFactions = [];
   for (const key of state.alliances) {
     const parts = key.split('||');
@@ -4222,18 +4100,10 @@ function renderDiplomacy() {
   ui['diplomacy-allies'].innerHTML = allyFactions.map((f) => '<span class="ally-chip">' + esc(eraPolityName(f, state.currentYear)) + '<button data-ally-faction="' + esc(f) + '">取消结盟</button></span>').join('');
   ui['diplomacy-list'].innerHTML = list.map((g) => {
     const allied = areAllied(faction, g.faction);
-    const atWar = areAtWar(faction, g.faction);
     const disabled = !allied && allies >= MAX_ALLIANCES;
-    const warBtn = allied ? '' : '<button data-war-faction="' + esc(g.faction) + '" class="' + (atWar ? 'atwar' : '') + '">' + (atWar ? '停战' : '宣战') + '</button>';
-    return '<div class="diplomacy-row"><div><b>' + esc(g.name) + (atWar ? ' <em class="war-flag">⚔ 交战中</em>' : '') + '</b><small>' + num(g.distance) + ' km · ' + g.count + ' 支军团 · ' + num(g.troops) + ' 人</small></div>' +
-      '<span class="diplomacy-actions">' + warBtn + '<button data-ally-faction="' + esc(g.faction) + '" class="' + (allied ? 'allied' : '') + '"' + (disabled ? ' disabled' : '') + '>' + (allied ? '取消结盟' : '结盟') + '</button></span></div>';
+    return '<div class="diplomacy-row"><div><b>' + esc(g.name) + '</b><small>' + num(g.distance) + ' km · ' + g.count + ' 支军团 · ' + num(g.troops) + ' 人</small></div>' +
+      '<span class="diplomacy-actions"><button data-ally-faction="' + esc(g.faction) + '" class="' + (allied ? 'allied' : '') + '"' + (disabled ? ' disabled' : '') + '>' + (allied ? '取消结盟' : '结盟') + '</button></span></div>';
   }).join('');
-  if (ui['war-target']) {
-    const cur = ui['war-target'].value;
-    ui['war-target'].innerHTML = '<option value="">— 选择要宣战的国家 —</option>' + list.filter((g) => !areAllied(faction, g.faction)).map((g) => '<option value="' + esc(g.faction) + '">' + esc(eraPolityName(g.faction, state.currentYear)) + (areAtWar(faction, g.faction) ? '（交战中）' : '') + '</option>').join('');
-    if (cur && Array.from(ui['war-target'].options).some((o) => o.value === cur)) ui['war-target'].value = cur;
-    if (ui['war-declare-btn']) ui['war-declare-btn'].disabled = (Number(_ecoNow && _ecoNow.politics) || 0) < WAR_DECLARE_COST;
-  }
   renderWarSpoils();
 }
 
@@ -4264,31 +4134,10 @@ function bindDiplomacy() {
   };
   ui['diplomacy-list'].addEventListener('click', handleAlly);
   ui['diplomacy-allies'].addEventListener('click', handleAlly);
-  ui['diplomacy-list'].addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-war-faction]');
-    if (btn) toggleWar(btn.dataset.warFaction);
-  });
   if (ui['mode-switch']) {
     ui['mode-switch'].addEventListener('click', (e) => {
       const b = e.target.closest('[data-gamemode]');
       if (b) setGameMode(b.dataset.gamemode);
-    });
-  }
-  if (ui['war-declare-btn']) {
-    ui['war-declare-btn'].addEventListener('click', () => {
-      const self = activeFaction();
-      const target = ui['war-target'] ? ui['war-target'].value : '';
-      if (!self) return;
-      if (!target) { toast('先在「宣战对象」下拉框里选择一个国家。', '', 2600); return; }
-      if (areAtWar(self, target)) { toast('已经与 ' + eraPolityName(target, state.currentYear) + ' 交战中，可在下面列表里点「停战」。', '', 2600); return; }
-      const eco = ensureEconomy(self);
-      if (!eco || (Number(eco.politics) || 0) < WAR_DECLARE_COST) {
-        toast('宣战需要 ' + nf.format(WAR_DECLARE_COST) + ' 政治力量（当前 ' + nf.format(Math.floor(eco ? eco.politics || 0 : 0)) + '）。', 'war', 3000);
-        return;
-      }
-      const nm = eraPolityName(target, state.currentYear);
-      if (typeof window.confirm === 'function' && !window.confirm('确定向 ' + nm + ' 宣战？将花费 ' + WAR_DECLARE_COST + ' 政治力量。')) return;
-      toggleWar(target);
     });
   }
   if (ui['war-spoils']) {
@@ -4437,7 +4286,6 @@ function captureTerritory(attacker, targetFaction, at, from) {
   if (!target) return null;
   if (!targetFactionName) targetFactionName = target.feature.subject;
   if (!targetFactionName || targetFactionName === attacker.faction || areAllied(attacker.faction, targetFactionName)) return null;
-  if (!areAtWar(attacker.faction, targetFactionName)) return null; // 必须宣战才能占领他国领土
   let dx = at[0] - (from ? from[0] : at[0]);
   let dy = at[1] - (from ? from[1] : at[1]);
   if (Math.abs(dx) > 180) dx = dx > 0 ? dx - 360 : dx + 360;
@@ -4534,7 +4382,6 @@ function startCombatLoop() {
 
 function beginCombatContact(a, b) {
   if (!a || !b) return;
-  if (!areAtWar(a.faction, b.faction)) return;
   const first = a.status !== '交战中' && b.status !== '交战中';
   a.status = '交战中';
   b.status = '交战中';
@@ -4621,7 +4468,6 @@ function combatTick() {
     for (let j = i + 1; j < armies.length; j++) {
       const a = armies[i], b = armies[j];
       if (a.faction === b.faction || areAllied(a.faction, b.faction)) continue;
-      if (!areAtWar(a.faction, b.faction)) continue; // 默认和平：只有宣战的国家才会交战
       if (getDistanceKm([a.lon, a.lat], [b.lon, b.lat]) > COMBAT_RANGE_KM) continue;
       if (!(a.status === '交战中' || b.status === '交战中' || a.march || b.march)) continue;
       if (a.retreating || b.retreating) continue;
@@ -4748,6 +4594,7 @@ function endCombat(winner, loser, at) {
   const territory = liberated ? null : captureTerritory(winner, loser.faction, loserAt, [winner.lon, winner.lat]);
   loser.troops = 0;
   state.armies = state.armies.filter((a) => a.id !== loser.id);
+  noteDefeatedFaction(loser.faction);
   state.map.setArmies(state.armies);
   if (state.selectedArmy && state.selectedArmy.id === loser.id) clearSelection(true);
   const text = winner.shortTitle + ' 在 ' + coordText(loserAt[0], loserAt[1]) + ' 全歼 ' + loser.shortTitle;
@@ -5063,7 +4910,7 @@ function resetCampaign() {
   state.tech = new Map();
   state.economy = new Map();
   state.alliances = new Set();
-  state.wars = new Set();
+  state.defeatedFactions = new Set();
   state.warMode = false;
   state.warSettlements = {};
   state._spoilsSig = '';
@@ -5679,7 +5526,7 @@ function buildSaveRecord(id, name, createdAt) {
     tech: Array.from(state.tech.entries()),
     economy: Array.from(state.economy.entries()),
     alliances: Array.from(state.alliances),
-    wars: Array.from(state.wars),
+    defeatedFactions: Array.from(state.defeatedFactions || []),
     warMode: !!state.warMode,
     warSettlements: state.warSettlements || {},
     ports: state.ports.map((p) => ({ id: p.id, owner: p.owner, name: p.name, lon: p.lon, lat: p.lat, color: p.color, cargo: p.cargo || 0, passenger: p.passenger || 0 })),
@@ -5853,7 +5700,7 @@ function loadSaveGame(save) {
   state.tech = new Map(Array.isArray(save.tech) ? save.tech : []);
   state.economy = new Map(Array.isArray(save.economy) ? save.economy : []);
   state.alliances = new Set(Array.isArray(save.alliances) ? save.alliances : []);
-  state.wars = new Set(Array.isArray(save.wars) ? save.wars : []);
+  state.defeatedFactions = new Set(Array.isArray(save.defeatedFactions) ? save.defeatedFactions : []);
   state.warMode = !!save.warMode;
   state.warSettlements = (save.warSettlements && typeof save.warSettlements === 'object') ? save.warSettlements : {};
   state._spoilsSig = '';
@@ -6861,6 +6708,7 @@ function applyBattleOutcome(p) {
   if (defender && p.defenderPos) { defender.lon = p.defenderPos[0]; defender.lat = p.defenderPos[1]; defender.march = null; defender.status = '驻守'; }
   if (p.eliminatedId) {
     state.armies = state.armies.filter((a) => a.id !== p.eliminatedId);
+    noteDefeatedFaction((defender && defender.faction) || p.enemyFaction);
     state.map.setArmies(state.armies);
     if (state.selectedArmy && state.selectedArmy.id === p.eliminatedId) clearSelection(true);
     renderStats();
